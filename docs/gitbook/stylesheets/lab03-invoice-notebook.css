@@ -267,3 +267,12 @@
 }
 .invoice-review .invoice-note { width: 100%; text-align: center; }
 .invoice-review .invoice-note:empty { display: none; }
+#invoice-chat input[type=password] {
+  width: 100%;
+  margin-bottom: .4rem;
+  padding: .4rem;
+  border: 1px solid #ad9e97;
+  background: white;
+  font: inherit;
+}
+#invoice-chat small { display: block; color: #564b46; line-height: 1.4; }

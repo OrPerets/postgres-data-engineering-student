@@ -411,7 +411,10 @@
 })();
 
 (() => {
-  const endpoint = document.querySelector('[data-chat-endpoint]')?.dataset.chatEndpoint;
+  const workshop = document.getElementById('invoice-datalake-notebook');
+  if (!workshop) return;
+  const hosted = location.origin === 'https://orperets.github.io';
+  const endpoint = hosted ? 'https://shenkar-etl-workshop.vercel.app/api/chat' : workshop.dataset.chatEndpoint;
   if (!endpoint) return;
 
   const panel = document.createElement('aside');
@@ -523,6 +526,21 @@
   }
 
   const form = panel.querySelector('form');
+  const code = document.createElement('input');
+  const codeKey = 'shenkar-etl-class-code';
+  if (hosted) {
+    code.type = 'password';
+    code.placeholder = 'Class code';
+    code.setAttribute('aria-label', 'Class code');
+    code.autocomplete = 'off';
+    code.required = true;
+    code.maxLength = 64;
+    try { code.value = sessionStorage.getItem(codeKey) || ''; } catch {}
+    code.hidden = Boolean(code.value);
+    const note = document.createElement('small');
+    note.textContent = 'Messages go to OpenAI. Leave out personal data and passwords.';
+    form.prepend(code, note);
+  }
   input.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
     event.preventDefault();
@@ -541,12 +559,25 @@
     status.classList.add('is-thinking');
     status.textContent = 'Thinking…';
     try {
+      const headers = {'Content-Type': 'application/json'};
+      if (hosted) headers['X-Workshop-Code'] = code.value.trim().toUpperCase();
+      const history = [...messages.slice(-14), user];
+      while (history.reduce((n, m) => n + m.content.length, 0) > 24000) history.splice(0, 2);
       const response = await fetch(endpoint, {
-        method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({messages: [...messages.slice(-14), user]})
+        method: 'POST', headers, body: JSON.stringify({messages: history})
       });
+      if (hosted && response.status === 401) {
+        code.hidden = false;
+        code.value = '';
+        try { sessionStorage.removeItem(codeKey); } catch {}
+        code.focus();
+      }
       const data = await response.json();
       if (!response.ok || !data.reply) throw new Error(data.error || 'Could not get a reply.');
+      if (hosted) {
+        try { sessionStorage.setItem(codeKey, headers['X-Workshop-Code']); } catch {}
+        code.hidden = true;
+      }
       messages.push(user, {role: 'assistant', content: data.reply});
       display('AI tutor', data.reply);
       status.textContent = '';
