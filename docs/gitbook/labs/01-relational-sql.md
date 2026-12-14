@@ -16,9 +16,16 @@ Understand `OVER`, partitions, ordering and frames. Explore rankings, previous v
 </li>
 <li markdown="block">
 
+### [SQL step by step](01-step-by-step.md)
+
+Build confidence with 30 short activities: start with missing values and summaries, then connect CTEs and window functions. Run queries, open progressive hints, and check your answers.
+
+</li>
+<li markdown="block">
+
 ### [Tutorial & practice](01-tutorial-practice.md)
 
-Meet the customer and order tables, [follow an animated order journey](01-tutorial-practice.md#order-journey), then work through 15 SQL questions in your browser. A Codespace is optional.
+Meet the customer and order tables, [follow an animated order journey](01-tutorial-practice.md#order-journey), then work through 14 SQL questions in your browser. A Codespace is optional.
 
 </li>
 <li markdown="block">

@@ -6,6 +6,9 @@ import argparse
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import json
+
+import invoice_review
+from invoice_chat import PATH as CHAT_PATH, reply as chat_reply
 from pathlib import Path
 import shutil
 import subprocess
@@ -63,6 +66,10 @@ def add_reload_script(site: Path, version: int) -> None:
 </script>"""
     for page in site.rglob("*.html"):
         html = page.read_text(encoding="utf-8")
+        if page.relative_to(site).as_posix() == "labs/03-etl-dwh-workshop/index.html":
+            html = html.replace('id="invoice-datalake-notebook"', 'data-chat-endpoint="' + CHAT_PATH + '" id="invoice-datalake-notebook"', 1)
+            if invoice_review.enabled():
+                html = html.replace('id="invoice-dwh-notebook"', f'data-review-endpoint="{invoice_review.PATH}" id="invoice-dwh-notebook"', 1)
         if "</body>" in html:
             page.write_text(html.replace("</body>", script + "\n</body>", 1), encoding="utf-8")
 
@@ -133,6 +140,35 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         super().do_GET()
+
+    def do_POST(self) -> None:
+        if self.path not in (CHAT_PATH, invoice_review.PATH):
+            self.send_error(404)
+            return
+        port = self.server.server_port
+        hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+        host = self.headers.get("Host")
+        if host not in hosts or self.headers.get("Origin") != f"http://{host}":
+            self.send_error(403)
+            return
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if not 0 < size <= 256000 or self.headers.get_content_type() != "application/json":
+                raise ValueError()
+            body = json.loads(self.rfile.read(size))
+            if self.path == invoice_review.PATH:
+                status, result = invoice_review.submit(body)
+            else:
+                status, result = chat_reply(body.get("messages") if isinstance(body, dict) else None)
+        except (ValueError, UnicodeError):
+            status, result = 400, {"error": "Invalid request or message too large."}
+        data = json.dumps(result).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def log_message(self, format: str, *args) -> None:
         # The version endpoint is polled every second; keep the terminal useful.

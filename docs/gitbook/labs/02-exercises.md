@@ -1,36 +1,26 @@
-# Lab 02 — SQL exercises
+# Tutorial & practice — Lab 02
 
-[← Lab 02 overview](02-partitions-replicas.md) · [Interview questions →](02-interview.md)
+[Jump to the questions and SQL editors ↓](#lab02-browser-workspace)
 
-## Complete the SQL exercises
+Review [the lab’s data and partitioning examples](02-partitions-replicas.md) before starting. Each sale has a date, customer and amount. Follow the same sales through four steps: inspect their storage, observe replication, calculate analytical windows, and combine these ideas.
 
-The assignment covers monthly partition creation, replica diagnostics, running totals, ranking, `LAG`, moving averages and a combined pruning/window query. Read the [full assignment and submission requirements](https://github.com/OrPerets/postgres-data-engineering-student/blob/main/labs/02-partitioning-replication/assignments/STUDENT_ASSIGNMENT.md). Use the browser workspace to practice SQL here, and the real PostgreSQL workspace for the Primary/Replica parts of the assignment. Point values are the assignment weights; this page does not grade your answers.
+**Work through each question:** Read the task → try your SQL → use the thinking guide if needed → inspect your result → compare with the worked answer. Open **Tables & schema** beside an editor to inspect sample rows or insert a column name.
+
+A · Partitioning → B · Replication → C · Window functions → D · Integration. Keep the A1–D2 labels in your submission. For A4–A5, create the monthly table before comparing its plans. [Full assignment and submission requirements](https://github.com/OrPerets/postgres-data-engineering-student/blob/main/labs/02-partitioning-replication/assignments/STUDENT_ASSIGNMENT.md).
+
+<details markdown="1">
+<summary>About the browser data and saved work</summary>
 
 For **Part C**, use `sales_partitioned`, show all requested columns, and use `SUM(amount)` for monetary aggregations. For **B5**, confirm `pg_is_in_recovery()` is true on the Replica, start a transaction, attempt the write separately, capture the expected error, and issue `ROLLBACK;`. Never retry that write on the Primary. B2 and B5 need the PostgreSQL terminal for their interactive transactions; the guided workspace runs one statement per transaction.
-
-## Real Primary and Replica workspace
-
-Start the lab in your Codespace from the repository root with `make lab-partitions`, then run `make lab-partitions-workspace`. Keep the terminal running and open private port **8766** from the **Ports** tab. The real workspace connects to your PostgreSQL servers and keeps its own draft, separate from the browser workspace below.
-
-If you have the private forwarded-port URL, you can try opening it inside this page. The URL must be an HTTPS Codespaces port 8766 address. Codespaces authentication or browser security settings may prevent embedding; the **Open in a new tab** link is the fallback. Your URL is not saved by this page.
-
-<div class="lab02-real-workspace" data-lab02-real-workspace>
-  <label for="lab02-workspace-url">Private Codespaces workspace URL</label>
-  <div class="lab02-real-workspace__actions"><input id="lab02-workspace-url" type="url" placeholder="https://your-codespace-8766.app.github.dev/" autocomplete="off"><button type="button" data-embed-workspace>Open workspace here</button></div>
-  <p data-embed-status role="status" aria-live="polite"></p>
-  <p><a data-embed-link hidden target="_blank" rel="noopener noreferrer">Open private workspace in a new tab</a></p>
-  <iframe data-workspace-frame hidden title="Your private Lab 02 Codespace workspace" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads allow-top-navigation-by-user-activation"></iframe>
-</div>
-
-<noscript>To use the real workspace, start it in your Codespace and open the private forwarded port 8766 from the Ports tab. The embedded and browser workspaces need JavaScript.</noscript>
-
-## Browser SQL workspace
 
 Practice with a smaller sample in a writable PostgreSQL database running in this browser. It starts with 3,288 sales across 2024–2026 in each table, rather than the 200,000 sales in a fresh Codespace setup. It is separate from your Codespace, and its data resets when you reload, reset, or a query times out. SQL drafts are saved in this browser on this device; download them for a backup. Changing the browser sample does not change the Codespace data.
 
 This is **one browser database**, not a Primary or Replica. Use a real Codespace for B1–B5 and for D1's two-server plan comparison. C7 and D2 are explanations. Browser query plans and timings are not evidence of real replication or production performance. This workspace does not grade or submit answers.
 
 Downloaded SQL can contain statements for different server targets: run each on its intended server, not the whole file against one server. Use the PostgreSQL terminal for B2 and B5 transactions, as described above.
+
+
+</details>
 
 <div id="lab02-browser-workspace" data-lab02-browser-workspace>
   <p role="status" data-workspace-status>Loading questions…</p>
@@ -92,6 +82,23 @@ Try each task yourself first. Expand a hint if you need a direction; the hints d
 <details><summary>D2 — Route writes and reads</summary><p>Sketch the primary and standby connections, then explain what a reader might observe during replay lag. A standby failure alone does not establish primary data loss; also consider shared failures and backups.</p></details>
 
 </div>
+
+## Work with the real Primary and Replica {#real-workspace}
+
+Start the lab in your Codespace from the repository root with `make lab-partitions`, then run `make lab-partitions-workspace`. Keep the terminal running and open private port **8766** from the **Ports** tab. The real workspace connects to your PostgreSQL servers and keeps its own draft, separate from the browser workspace above.
+
+If you have the private forwarded-port URL, you can try opening it inside this page. The URL must be an HTTPS Codespaces port 8766 address. Codespaces authentication or browser security settings may prevent embedding; the **Open in a new tab** link is the fallback. Your URL is not saved by this page.
+
+<div class="lab02-real-workspace" data-lab02-real-workspace>
+  <label for="lab02-workspace-url">Private Codespaces workspace URL</label>
+  <div class="lab02-real-workspace__actions"><input id="lab02-workspace-url" type="url" placeholder="https://your-codespace-8766.app.github.dev/" autocomplete="off"><button type="button" data-embed-workspace>Open workspace here</button></div>
+  <p data-embed-status role="status" aria-live="polite"></p>
+  <p><a data-embed-link hidden target="_blank" rel="noopener noreferrer">Open private workspace in a new tab</a></p>
+  <iframe data-workspace-frame hidden title="Your private Lab 02 Codespace workspace" loading="lazy" referrerpolicy="no-referrer" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-downloads allow-top-navigation-by-user-activation"></iframe>
+</div>
+
+<noscript>To use the real workspace, start it in your Codespace and open the private forwarded port 8766 from the Ports tab. The embedded and browser workspaces need JavaScript.</noscript>
+
 
 ### Before moving on
 

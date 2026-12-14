@@ -1,0 +1,82 @@
+{
+  "A1": {
+    "note": "Read the partition catalog. Bounds use an inclusive lower endpoint and an exclusive upper endpoint.",
+    "sql": "SELECT c.relname AS partition_name,\n       pg_get_expr(c.relpartbound, c.oid) AS bounds\nFROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid\nWHERE i.inhparent = 'sales_partitioned'::regclass\nORDER BY c.relname;"
+  },
+  "A2": {
+    "note": "Filter the requested years so later inserts do not change the scope.",
+    "sql": "SELECT EXTRACT(YEAR FROM sale_date)::int AS year,\n       COUNT(*) AS transactions, SUM(amount) AS revenue\nFROM sales_partitioned\nWHERE sale_date >= DATE '2024-01-01' AND sale_date < DATE '2027-01-01'\nGROUP BY 1 ORDER BY 1;"
+  },
+  "A3": {
+    "note": "Run the SELECTs without EXPLAIN to compare values first. Then inspect scanned relations in both plans. A smaller scan does not guarantee a faster query.",
+    "sql": "EXPLAIN (ANALYZE, BUFFERS)\nSELECT COUNT(*), SUM(amount) FROM sales_regular\nWHERE sale_date >= DATE '2025-01-01' AND sale_date < DATE '2025-04-01';\nEXPLAIN (ANALYZE, BUFFERS)\nSELECT COUNT(*), SUM(amount) FROM sales_partitioned\nWHERE sale_date >= DATE '2025-01-01' AND sale_date < DATE '2025-04-01';"
+  },
+  "A4": {
+    "note": "Run once in the browser or on Primary. Twelve adjacent ranges cover 2025. A zero difference count checks the complete row multiset, including duplicates.",
+    "sql": "CREATE TABLE sales_monthly (LIKE sales_regular) PARTITION BY RANGE (sale_date);\nDO $$\nDECLARE m date;\nBEGIN\n  FOR m IN SELECT generate_series(DATE '2025-01-01', DATE '2025-12-01', INTERVAL '1 month')::date LOOP\n    EXECUTE format('CREATE TABLE %I PARTITION OF sales_monthly FOR VALUES FROM (%L) TO (%L)',\n      'sales_monthly_' || to_char(m, 'YYYY_MM'), m, (m + INTERVAL '1 month')::date);\n  END LOOP;\nEND $$;\nINSERT INTO sales_monthly SELECT * FROM sales_regular\nWHERE sale_date >= DATE '2025-01-01' AND sale_date < DATE '2026-01-01';\nSELECT COUNT(*) AS differences FROM (\n  (SELECT * FROM sales_monthly EXCEPT ALL\n   SELECT * FROM sales_regular WHERE sale_date >= DATE '2025-01-01' AND sale_date < DATE '2026-01-01')\n  UNION ALL\n  (SELECT * FROM sales_regular WHERE sale_date >= DATE '2025-01-01' AND sale_date < DATE '2026-01-01'\n   EXCEPT ALL SELECT * FROM sales_monthly)\n) d;"
+  },
+  "A5": {
+    "note": "Complete A4 first. A month overlaps one child; a year overlaps all twelve. An index can help selective retrieval but may cost more than a sequential scan when most rows in each child qualify.",
+    "sql": "EXPLAIN (ANALYZE, BUFFERS) SELECT SUM(amount) FROM sales_monthly\nWHERE sale_date >= DATE '2025-03-01' AND sale_date < DATE '2025-04-01';\nEXPLAIN (ANALYZE, BUFFERS) SELECT SUM(amount) FROM sales_monthly\nWHERE sale_date >= DATE '2025-01-01' AND sale_date < DATE '2026-01-01';"
+  },
+  "A6": {
+    "note": "Run once in the browser or on Primary. Check that your chosen IDs are unused first. tableoid identifies the physical child.",
+    "sql": "CREATE TABLE sales_2027 PARTITION OF sales_partitioned\nFOR VALUES FROM ('2027-01-01') TO ('2028-01-01');\nINSERT INTO sales_partitioned VALUES\n(900000001, '2027-01-01', 1, 100),\n(900000002, '2027-06-15', 2, 200),\n(900000003, '2027-12-31', 3, 300);\nSELECT tableoid::regclass AS partition_name, * FROM sales_partitioned\nWHERE sale_id IN (900000001,900000002,900000003);"
+  },
+  "B1": {
+    "note": "Run separately on each real server: false means Primary; true means a server in recovery. The browser database cannot demonstrate replication.",
+    "sql": "SELECT pg_is_in_recovery();"
+  },
+  "B2": {
+    "note": "Use the real terminals. Check that the chosen ID is unused. Commit on Primary before checking Replica. Record your observation times and polling interval; no measured delay is promised.",
+    "sql": "-- PRIMARY: run in its terminal\nBEGIN;\nINSERT INTO sales_regular VALUES (900000010, DATE '2026-01-15', 1, 75);\nCOMMIT;\n-- REPLICA: run separately in its terminal\nSELECT * FROM sales_regular WHERE sale_id = 900000010;"
+  },
+  "B3": {
+    "note": "Run on Primary. This is a WAL position gap in bytes, not seconds of lag; NULL positions require interpretation rather than replacement with zero.",
+    "sql": "SELECT application_name, state, sent_lsn, replay_lsn,\n       pg_wal_lsn_diff(sent_lsn, replay_lsn) AS wal_byte_gap\nFROM pg_stat_replication;"
+  },
+  "B4": {
+    "note": "Run on Replica. If Primary is idle, the last replayed transaction can be old even when the replica has caught up. A NULL timestamp can mean no transaction has been replayed yet.",
+    "sql": "SELECT status, sender_host, sender_port, written_lsn, flushed_lsn\nFROM pg_stat_wal_receiver;\nSELECT pg_last_xact_replay_timestamp();"
+  },
+  "B5": {
+    "note": "In the Replica terminal, run the role check FIRST and continue only if true. Execute each statement separately, capture the read-only error, then ROLLBACK. Hot standby permits reads while replaying WAL. Replication also propagates unwanted changes; recovery needs independent backups and a recovery plan.",
+    "sql": "-- REPLICA ONLY, one statement at a time\nSELECT pg_is_in_recovery();\nBEGIN;\nUPDATE sales_regular SET amount = amount WHERE sale_id = 1;\nROLLBACK;"
+  },
+  "C1": {
+    "note": "The window preserves each transaction. An explicit ROWS frame and stable tie-breaker make the accumulation deterministic.",
+    "sql": "SELECT sale_id, customer_id, sale_date, amount,\n SUM(amount) OVER (PARTITION BY customer_id ORDER BY sale_date, sale_id\n ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total\nFROM sales_partitioned ORDER BY customer_id, sale_date, sale_id;"
+  },
+  "C2": {
+    "note": "ROW_NUMBER selects at most three transactions per customer. sale_id resolves equal amounts in this sample.",
+    "sql": "WITH ranked AS (\n SELECT *, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY amount DESC, sale_id) AS rn\n FROM sales_partitioned\n)\nSELECT * FROM ranked WHERE rn <= 3 ORDER BY customer_id, rn;"
+  },
+  "C3": {
+    "note": "Fill absent months before LAG so the previous row means the previous calendar month. The first previous-month value and difference are NULL.",
+    "sql": "WITH months AS (\n SELECT generate_series(DATE '2024-01-01', DATE '2026-12-01', INTERVAL '1 month')::date AS month\n), revenue AS (\n SELECT date_trunc('month', sale_date)::date AS month, SUM(amount) AS revenue\n FROM sales_partitioned\n WHERE sale_date >= DATE '2024-01-01' AND sale_date < DATE '2027-01-01'\n GROUP BY 1\n), complete AS (\n SELECT m.month, COALESCE(r.revenue, 0) AS revenue\n FROM months m LEFT JOIN revenue r USING (month)\n), compared AS (\n SELECT *, LAG(revenue) OVER (ORDER BY month) AS previous_revenue FROM complete\n)\nSELECT *, revenue - previous_revenue AS absolute_difference FROM compared ORDER BY month;"
+  },
+  "C4": {
+    "note": "Subtracting dates gives elapsed days. A customer\u2019s first transaction has NULL; same-day transactions can have zero.",
+    "sql": "SELECT sale_id, customer_id, sale_date, amount,\n sale_date - LAG(sale_date) OVER (PARTITION BY customer_id ORDER BY sale_date, sale_id) AS days_since_previous\nFROM sales_partitioned ORDER BY customer_id, sale_date, sale_id;"
+  },
+  "C5": {
+    "note": "Aggregate first, then rank the customer totals. Do not add customer_id inside RANK: equal revenue must share a rank. Rank <= 5 can return more than five rows.",
+    "sql": "WITH monthly AS (\n SELECT date_trunc('month', sale_date)::date AS month, customer_id, SUM(amount) AS revenue\n FROM sales_partitioned GROUP BY 1, 2\n), ranked AS (\n SELECT *, RANK() OVER (PARTITION BY month ORDER BY revenue DESC) AS revenue_rank FROM monthly\n)\nSELECT * FROM ranked WHERE month = DATE '2025-01-01' AND revenue_rank <= 5\nORDER BY revenue_rank, customer_id;"
+  },
+  "C6": {
+    "note": "Average the global monthly totals, including zero-revenue months. The first result averages one month, the second two, and later results three.",
+    "sql": "WITH months AS (\n SELECT generate_series(DATE '2024-01-01', DATE '2026-12-01', INTERVAL '1 month')::date AS month\n), revenue AS (\n SELECT date_trunc('month', sale_date)::date AS month, SUM(amount) AS revenue\n FROM sales_partitioned\n WHERE sale_date >= DATE '2024-01-01' AND sale_date < DATE '2027-01-01'\n GROUP BY 1\n), complete AS (\n SELECT m.month, COALESCE(r.revenue, 0) AS revenue\n FROM months m LEFT JOIN revenue r USING (month)\n)\nSELECT month, revenue, AVG(revenue) OVER (\n ORDER BY month ROWS BETWEEN 2 PRECEDING AND CURRENT ROW\n) AS moving_average FROM complete ORDER BY month;"
+  },
+  "C7": {
+    "note": "Table partitioning routes sales into physical child tables by sale_date and can allow pruning. OVER (PARTITION BY customer_id) creates logical customer groups for a calculation without moving or collapsing rows. C1 accumulates a customer\u2019s sales across several yearly storage partitions.",
+    "sql": ""
+  },
+  "D1": {
+    "note": "This computes a running total within 2025, not a customer\u2019s lifetime. Run SELECT and EXPLAIN on each real server and record the plans. Data visibility, cache state, workload and statistics can affect results or timings; a timing difference alone does not prove a replication effect.",
+    "sql": "EXPLAIN (ANALYZE, BUFFERS)\nSELECT sale_id, customer_id, sale_date, amount,\n SUM(amount) OVER (PARTITION BY customer_id ORDER BY sale_date, sale_id\n ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_2025\nFROM sales_partitioned\nWHERE sale_date >= DATE '2025-01-01' AND sale_date < DATE '2026-01-01'\nORDER BY customer_id, sale_date, sale_id;"
+  },
+  "D2": {
+    "note": "Route ETL writes to Primary and read-only analytics to Replica. WAL streams from Primary to Replica. A committed write may not yet be visible on Replica; reads requiring immediate consistency should use Primary or wait for confirmed replay. Replica failure alone does not delete Primary data, but shared failures can affect both. Keep independent backups, test restoration, and define the acceptable recovery point and recovery time.",
+    "sql": ""
+  }
+}

@@ -1,0 +1,1155 @@
+{
+  "version": 1,
+  "units": [
+    {
+      "id": 1,
+      "title": "Values and missing data",
+      "description": "Read a value, predict a result, and choose when a missing value needs a fallback."
+    },
+    {
+      "id": 2,
+      "title": "From rows to summaries",
+      "description": "See what one joined row represents before counting, grouping or averaging."
+    },
+    {
+      "id": 3,
+      "title": "Build a query with CTEs",
+      "description": "Give an intermediate result a name, inspect it, and connect small queries."
+    },
+    {
+      "id": 4,
+      "title": "Understand window functions",
+      "description": "Keep individual rows while comparing them with their group; rank ties deliberately."
+    },
+    {
+      "id": 5,
+      "title": "Follow a sequence",
+      "description": "Find previous values, accumulate revenue, and choose the rows in a frame."
+    },
+    {
+      "id": 6,
+      "title": "Combine and transfer",
+      "description": "Use the full Lab 1 sample to solve five increasingly independent reporting problems."
+    }
+  ],
+  "activities": [
+    {
+      "id": "null-arithmetic",
+      "unit": 1,
+      "kind": "predict",
+      "title": "What happens to a missing discount?",
+      "goal": "For every item line, display order_id, line_no, discount_pct and quantity * unit_price * (1 - discount_pct / 100.0) as raw_revenue. Order by order_id, line_no.",
+      "grain": "One item line. A NULL result is still a row.",
+      "explanation": "Arithmetic involving a NULL discount produces NULL. The row stays in the result. NULL means missing or unknown; it is different from the number zero.",
+      "starter": "SELECT order_id, line_no, discount_pct,\n        quantity * unit_price * (1 - discount_pct / 100.0) AS raw_revenue\n FROM order_items\n ORDER BY order_id, line_no;",
+      "solution": "SELECT order_id, line_no, discount_pct,\n        quantity * unit_price * (1 - discount_pct / 100.0) AS raw_revenue\n FROM order_items\n ORDER BY order_id, line_no;",
+      "hints": [
+        "Look for a NULL in the discount_pct input column.",
+        "A missing discount participates in the arithmetic as NULL, not zero.",
+        "Run the worked query and compare the NULL discount with a 0 discount."
+      ],
+      "columns": [
+        "order_id",
+        "line_no",
+        "discount_pct",
+        "raw_revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 02",
+        "href": "../01-tutorial-practice/#question-02"
+      },
+      "prediction": {
+        "prompt": "When discount_pct is NULL, what happens to this item line?",
+        "choices": [
+          "The row disappears.",
+          "The row remains, with raw_revenue = NULL.",
+          "The row remains, with raw_revenue = 0."
+        ],
+        "answer": 1,
+        "explanation": "SELECT keeps the row; the arithmetic expression returns NULL."
+      },
+      "inspect": [
+        {
+          "label": "Inspect item-line inputs",
+          "sql": "SELECT order_id, line_no, quantity, unit_price, discount_pct FROM order_items ORDER BY order_id, line_no;"
+        }
+      ],
+      "lesson": "NULL represents a missing or unknown value. Arithmetic such as 10 * NULL returns NULL, while 10 * 0 returns 0. Read the small input table, make your prediction, then run the supplied query."
+    },
+    {
+      "id": "coalesce-discount",
+      "unit": 1,
+      "kind": "complete",
+      "title": "Supply the missing discount rule",
+      "goal": "The lab treats a missing discount as no discount. Complete the expression to return order_id, line_no, effective_discount and line_revenue for every item line. Order by order_id, line_no.",
+      "grain": "One item line; no grouping yet.",
+      "explanation": "COALESCE returns the first non-NULL argument. Here the business rule makes 0 the right fallback for discount_pct. A 100% discount is a real value, so COALESCE preserves it.",
+      "starter": "SELECT order_id, line_no,\n        COALESCE(discount_pct, /* fallback */) AS effective_discount,\n        quantity * unit_price * (1 - COALESCE(discount_pct, /* fallback */) / 100.0) AS line_revenue\n FROM order_items\n ORDER BY order_id, line_no;",
+      "solution": "SELECT order_id, line_no, COALESCE(discount_pct, 0) AS effective_discount,\n        quantity * unit_price * (1 - COALESCE(discount_pct, 0) / 100.0) AS line_revenue\n FROM order_items\n ORDER BY order_id, line_no;",
+      "hints": [
+        "No discount means zero percent.",
+        "Use the same fallback in both COALESCE expressions.",
+        "Replace each fallback comment with 0; keep division by 100.0."
+      ],
+      "columns": [
+        "order_id",
+        "line_no",
+        "effective_discount",
+        "line_revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 02",
+        "href": "../01-tutorial-practice/#question-02"
+      },
+      "lesson": "COALESCE(a, b) returns a when a is not NULL; otherwise it returns b. For example, COALESCE(NULL, 0) is 0, while COALESCE(20, 0) is 20. The lab explicitly treats a missing discount as no discount, so this is a meaningful fallback."
+    },
+    {
+      "id": "case-order-stage",
+      "unit": 1,
+      "kind": "modify",
+      "title": "Classify an order with CASE",
+      "goal": "Return order_id and order_stage for every order. Use 'Finished' for completed, 'In progress' for pending, and 'Other' for all remaining statuses. Order by order_id.",
+      "grain": "One order. CASE changes the value in a column, not the number of rows.",
+      "explanation": "CASE checks conditions in order and takes the first true branch. ELSE supplies a value when no earlier condition is true.",
+      "starter": "SELECT order_id,\n        CASE WHEN status = 'completed' THEN 'Finished'\n             ELSE 'Other' END AS order_stage\n FROM orders\n ORDER BY order_id;",
+      "solution": "SELECT order_id,\n        CASE WHEN status = 'completed' THEN 'Finished'\n             WHEN status = 'pending' THEN 'In progress'\n             ELSE 'Other' END AS order_stage\n FROM orders\n ORDER BY order_id;",
+      "hints": [
+        "The starter already handles completed and remaining statuses.",
+        "Add the pending condition before ELSE.",
+        "Add WHEN status = 'pending' THEN 'In progress'."
+      ],
+      "columns": [
+        "order_id",
+        "order_stage"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 04",
+        "href": "../01-tutorial-practice/#question-04"
+      },
+      "lesson": "CASE WHEN condition THEN value ELSE other_value END chooses a value for each row. Add more WHEN branches to describe additional cases; the first true branch wins. Keep text labels in single quotes."
+    },
+    {
+      "id": "null-is-not-zero",
+      "unit": 1,
+      "kind": "debug",
+      "title": "Repair a missing-value test",
+      "goal": "The query should label a NULL city as 'Unknown' while preserving every known city. Repair it and return customer_id, display_city ordered by customer_id.",
+      "grain": "One customer, including customers without a known city.",
+      "explanation": "Equality to NULL is not true or false in the usual way; it yields unknown. Use IS NULL to test missingness, or COALESCE to supply a display fallback. Replacing a city for display does not change the stored data.",
+      "starter": "SELECT customer_id,\n        CASE WHEN city = NULL THEN 'Unknown' ELSE city END AS display_city\n FROM customers\n ORDER BY customer_id;",
+      "solution": "SELECT customer_id, COALESCE(city, 'Unknown') AS display_city\n FROM customers\n ORDER BY customer_id;",
+      "hints": [
+        "Find the customer whose input city is NULL.",
+        "The condition city = NULL never becomes true.",
+        "Use COALESCE(city, 'Unknown'), or change the condition to city IS NULL."
+      ],
+      "columns": [
+        "customer_id",
+        "display_city"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 06",
+        "href": "../01-tutorial-practice/#question-06"
+      },
+      "lesson": "Test missingness with IS NULL, not = NULL. COALESCE replaces a missing value; a related tool, NULLIF(a, b), does the reverse when the two values are equal: NULLIF(0, 0) returns NULL, while NULLIF(5, 0) returns 5. Dividing by NULLIF(denominator, 0) therefore returns NULL for a zero denominator instead of raising an error; you will use this in the checkpoint."
+    },
+    {
+      "id": "safe-revenue-share",
+      "unit": 1,
+      "kind": "checkpoint",
+      "title": "Handle a zero denominator",
+      "goal": "For every item line, return order_id, line_no, gross_revenue (quantity * unit_price), line_revenue after the missing-discount rule, and retained_pct (100.0 * line_revenue / gross_revenue, rounded to 2 decimals). Return NULL for retained_pct if gross_revenue is zero. Order by order_id, line_no.",
+      "grain": "One item line; calculate each expression directly from that line.",
+      "explanation": "NULLIF(value, 0) returns NULL when value is zero and otherwise preserves the value. Division by that result is safe. A missing discount means zero here; an undefined percentage stays NULL.",
+      "starter": "-- Return order_id, line_no, gross_revenue, line_revenue, retained_pct.\n -- Use COALESCE for the discount and NULLIF for the denominator.\n SELECT\n FROM order_items\n ORDER BY order_id, line_no;",
+      "solution": "SELECT order_id, line_no,\n        quantity * unit_price AS gross_revenue,\n        quantity * unit_price * (1 - COALESCE(discount_pct, 0) / 100.0) AS line_revenue,\n        ROUND(100.0 * quantity * unit_price * (1 - COALESCE(discount_pct, 0) / 100.0)\n              / NULLIF(quantity * unit_price, 0), 2) AS retained_pct\n FROM order_items\n ORDER BY order_id, line_no;",
+      "hints": [
+        "Compute the undiscounted and discounted amounts separately.",
+        "A zero denominator must become NULL before division.",
+        "Divide 100.0 times the discounted amount by NULLIF(quantity * unit_price, 0), then ROUND(..., 2)."
+      ],
+      "columns": [
+        "order_id",
+        "line_no",
+        "gross_revenue",
+        "line_revenue",
+        "retained_pct"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 09",
+        "href": "../01-tutorial-practice/#question-09"
+      },
+      "prediction": {
+        "prompt": "If an item has a gross price of zero, which retained percentage is justified?",
+        "choices": [
+          "0%, because NULL always means zero.",
+          "100%, because no money was lost.",
+          "NULL, because the ratio has a zero denominator."
+        ],
+        "answer": 2,
+        "explanation": "A ratio with a zero denominator is undefined; preserving NULL communicates that."
+      },
+      "lesson": "Combine the two missing-value rules you have just seen: COALESCE supplies a meaningful missing discount, and NULLIF turns an invalid zero denominator into NULL. ROUND(expression, 2) rounds a numeric result to two decimal places. Multiplying by 100.0 expresses a ratio as a percentage."
+    },
+    {
+      "id": "join-row-grain",
+      "unit": 2,
+      "kind": "predict",
+      "title": "Watch an order become several rows",
+      "goal": "Display completed orders and their item lines using a LEFT JOIN. Return order_id, customer_id, line_no and product_name, ordered by order_id, line_no.",
+      "grain": "One matching item line, or one NULL-extended row for a completed order with no lines.",
+      "explanation": "Joining an order to two item lines repeats the order ID twice. LEFT JOIN also preserves a completed order that has no lines. Before using COUNT or AVG, decide what each joined row means.",
+      "starter": "SELECT o.order_id, o.customer_id, i.line_no, i.product_name\n FROM orders o\n LEFT JOIN order_items i ON i.order_id = o.order_id\n WHERE o.status = 'completed'\n ORDER BY o.order_id, i.line_no;",
+      "solution": "SELECT o.order_id, o.customer_id, i.line_no, i.product_name\n FROM orders o\n LEFT JOIN order_items i ON i.order_id = o.order_id\n WHERE o.status = 'completed'\n ORDER BY o.order_id, i.line_no;",
+      "hints": [
+        "Compare orders with one, two and no item lines.",
+        "The JOIN repeats an order for each matching line.",
+        "The unmatched order still appears once, with NULL item columns."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "line_no",
+        "product_name"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 05",
+        "href": "../01-tutorial-practice/#question-05"
+      },
+      "prediction": {
+        "prompt": "What does COUNT(*) count immediately after this join?",
+        "choices": [
+          "Completed orders, exactly once each.",
+          "Rows of the joined result, including repeated orders.",
+          "Only item lines whose prices are nonzero."
+        ],
+        "answer": 1,
+        "explanation": "COUNT(*) counts joined rows. An order with several lines appears several times."
+      },
+      "inspect": [
+        {
+          "label": "Orders before the join",
+          "sql": "SELECT order_id, customer_id FROM orders WHERE status = 'completed' ORDER BY order_id;"
+        }
+      ],
+      "lesson": "JOIN matches rows using the ON condition. LEFT JOIN also keeps a row from the left table when no right-side match exists, filling the right-side columns with NULL. One order with several lines therefore appears several times before grouping."
+    },
+    {
+      "id": "group-order-revenue",
+      "unit": 2,
+      "kind": "complete",
+      "title": "Fold item lines into one order",
+      "goal": "Complete the calculation to return each completed order_id and its revenue, including zero for an order without lines. Order by order_id.",
+      "grain": "One completed order after GROUP BY.",
+      "explanation": "SUM combines the line values for an order. The inner COALESCE supplies a missing discount; the outer COALESCE supplies zero when the order has no non-NULL line values.",
+      "starter": "SELECT o.order_id,\n        COALESCE(SUM(i.quantity * i.unit_price *\n          (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\n FROM orders o\n LEFT JOIN order_items i ON i.order_id = o.order_id\n WHERE o.status = 'completed'\n GROUP BY /* order identifier */\n ORDER BY o.order_id;",
+      "solution": "SELECT o.order_id,\n        COALESCE(SUM(i.quantity * i.unit_price *\n          (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\n FROM orders o\n LEFT JOIN order_items i ON i.order_id = o.order_id\n WHERE o.status = 'completed'\n GROUP BY o.order_id\n ORDER BY o.order_id;",
+      "hints": [
+        "We need one group for each completed order.",
+        "The selected non-aggregate identifier is o.order_id.",
+        "Replace the GROUP BY comment with o.order_id."
+      ],
+      "columns": [
+        "order_id",
+        "revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 02",
+        "href": "../01-tutorial-practice/#question-02"
+      },
+      "lesson": "GROUP BY collects rows with the same group key; SUM(expression) adds their non-NULL values. The output now has one row per group. A left-joined order without lines has no non-NULL line amounts, so its SUM is NULL until a business-rule fallback is applied."
+    },
+    {
+      "id": "conditional-order-counts",
+      "unit": 2,
+      "kind": "modify",
+      "title": "Count several conditions together",
+      "goal": "Return every customer_id, total_orders and completed_orders. Count all order statuses in total_orders and only completed orders in completed_orders. Include customers with no orders. Order by customer_id.",
+      "grain": "One customer after grouping the customer/order join.",
+      "explanation": "COUNT(o.order_id) ignores the NULL placeholder for an unmatched customer. FILTER limits just one aggregate, so other aggregates can still see all statuses.",
+      "starter": "SELECT c.customer_id,\n        COUNT(o.order_id) AS total_orders,\n        COUNT(o.order_id) AS completed_orders\n FROM customers c\n LEFT JOIN orders o ON o.customer_id = c.customer_id\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "solution": "SELECT c.customer_id,\n        COUNT(o.order_id) AS total_orders,\n        COUNT(o.order_id) FILTER (WHERE o.status = 'completed') AS completed_orders\n FROM customers c\n LEFT JOIN orders o ON o.customer_id = c.customer_id\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "hints": [
+        "Only the completed_orders expression should filter statuses.",
+        "A WHERE clause would remove rows before both counts.",
+        "Use COUNT(o.order_id) FILTER (WHERE o.status = 'completed')."
+      ],
+      "columns": [
+        "customer_id",
+        "total_orders",
+        "completed_orders"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 04",
+        "href": "../01-tutorial-practice/#question-04"
+      },
+      "lesson": "COUNT(*) counts rows, while COUNT(column) counts non-NULL values in that column. Add FILTER (WHERE condition) after an aggregate to limit the rows contributing to that one aggregate. Other aggregates in the same SELECT can still use all the group rows."
+    },
+    {
+      "id": "left-join-status",
+      "unit": 2,
+      "kind": "debug",
+      "title": "Keep the customer with no match",
+      "goal": "Repair this query so every customer appears with the number of completed orders, including zero. Return customer_id, completed_orders ordered by customer_id.",
+      "grain": "One customer, whether or not a completed order exists.",
+      "explanation": "A WHERE filter on the right table removes unmatched rows after a LEFT JOIN. Put the status condition in ON to choose matches while retaining every customer. Count the nullable order ID, not the preserved placeholder row.",
+      "starter": "SELECT c.customer_id, COUNT(*) AS completed_orders\n FROM customers c\n LEFT JOIN orders o ON o.customer_id = c.customer_id\n WHERE o.status = 'completed'\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "solution": "SELECT c.customer_id, COUNT(o.order_id) AS completed_orders\n FROM customers c\n LEFT JOIN orders o ON o.customer_id = c.customer_id AND o.status = 'completed'\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "hints": [
+        "Look for the customer with no orders; the expected count is zero.",
+        "Move the completed-status test into the JOIN condition.",
+        "Use COUNT(o.order_id), because COUNT(*) counts the unmatched placeholder row too."
+      ],
+      "columns": [
+        "customer_id",
+        "completed_orders"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 05",
+        "href": "../01-tutorial-practice/#question-05"
+      },
+      "lesson": "ON decides which rows match in a join; WHERE filters the resulting rows afterwards. A right-table condition in WHERE can discard the NULL placeholder that LEFT JOIN created. Trace the unmatched customer before deciding where the condition belongs."
+    },
+    {
+      "id": "customer-count-report",
+      "unit": 2,
+      "kind": "checkpoint",
+      "title": "Build a customer activity summary",
+      "goal": "For every customer, return customer_id, total_orders, completed_orders and completed_pct. Round the percentage of orders completed to 2 decimals; return NULL when the customer has no orders. Order by customer_id.",
+      "grain": "One customer. Count orders directly without joining their item lines.",
+      "explanation": "This task combines LEFT JOIN, grouping, a conditional count, and a guarded ratio. A customer without orders has count zero and percentage NULL; a completed zero-revenue order still counts.",
+      "starter": "-- Every customer must appear, including customers with no orders.\n SELECT\n FROM customers c\n LEFT JOIN orders o ON o.customer_id = c.customer_id\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "solution": "SELECT c.customer_id,\n        COUNT(o.order_id) AS total_orders,\n        COUNT(o.order_id) FILTER (WHERE o.status = 'completed') AS completed_orders,\n        ROUND(100.0 * COUNT(o.order_id) FILTER (WHERE o.status = 'completed')\n              / NULLIF(COUNT(o.order_id), 0), 2) AS completed_pct\n FROM customers c\n LEFT JOIN orders o ON o.customer_id = c.customer_id\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "hints": [
+        "Start from customers and count actual order IDs.",
+        "Use FILTER for completed orders and NULLIF around the total-order count.",
+        "Calculate ROUND(100.0 * completed_count / NULLIF(total_count, 0), 2), expanding the two aggregates."
+      ],
+      "columns": [
+        "customer_id",
+        "total_orders",
+        "completed_orders",
+        "completed_pct"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 04",
+        "href": "../01-tutorial-practice/#question-04"
+      },
+      "prediction": {
+        "prompt": "Why should this query avoid joining order_items?",
+        "choices": [
+          "Item lines could repeat an order and change the counts.",
+          "SQL permits only one join in an aggregate query.",
+          "Completed orders never have item lines."
+        ],
+        "answer": 0,
+        "explanation": "The required grain is orders. Joining lines adds multiplicity that is unnecessary for these counts."
+      },
+      "lesson": "Review the row grain before counting: this report needs customer and order rows, not item lines. WHERE filters input rows before grouping; HAVING filters groups after aggregation when a task asks for a condition on a group total. This task needs every customer, so no group threshold is required."
+    },
+    {
+      "id": "cte-name-result",
+      "unit": 3,
+      "kind": "predict",
+      "title": "Give a small result a name",
+      "goal": "Run a CTE named completed_orders that selects order_id and customer_id for completed orders. Read those two columns from the CTE, ordered by order_id.",
+      "grain": "One completed order, both inside and outside this CTE.",
+      "explanation": "WITH gives an intermediate query result a name for this statement. The outer SELECT reads that named result. The CTE is not a permanent table or a guarantee that PostgreSQL physically executes steps in the displayed order.",
+      "starter": "WITH completed_orders AS (\n   SELECT order_id, customer_id\n   FROM orders\n   WHERE status = 'completed'\n )\n SELECT order_id, customer_id\n FROM completed_orders\n ORDER BY order_id;",
+      "solution": "WITH completed_orders AS (\n   SELECT order_id, customer_id\n   FROM orders\n   WHERE status = 'completed'\n )\n SELECT order_id, customer_id\n FROM completed_orders\n ORDER BY order_id;",
+      "hints": [
+        "Read the SELECT inside the parentheses first.",
+        "The name completed_orders refers to that result in this statement.",
+        "The final SELECT reads completed_orders, not the original orders table."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 02",
+        "href": "../01-tutorial-practice/#question-02"
+      },
+      "prediction": {
+        "prompt": "After this statement finishes, can a new independent statement read completed_orders?",
+        "choices": [
+          "Yes; WITH permanently saves a table.",
+          "No; this CTE name belongs to this statement.",
+          "Yes; until the browser tab closes."
+        ],
+        "answer": 1,
+        "explanation": "A CTE name exists only within the statement containing WITH."
+      },
+      "inspect": [
+        {
+          "label": "Run just the intermediate SELECT",
+          "sql": "SELECT order_id, customer_id FROM orders WHERE status = 'completed' ORDER BY order_id;"
+        }
+      ],
+      "lesson": "WITH name AS (SELECT ...) gives a result a name within one SQL statement. A final SELECT can read that name like a table. The name is not saved as a permanent database object, and this notation describes query dependencies rather than a guaranteed physical execution order."
+    },
+    {
+      "id": "cte-filter-summary",
+      "unit": 3,
+      "kind": "complete",
+      "title": "Filter a named summary",
+      "goal": "Complete the outer query to return customer_id and completed_orders for customers with at least two completed orders. Order by customer_id.",
+      "grain": "One qualifying customer after the CTE groups completed orders.",
+      "explanation": "The CTE has already created completed_orders as a column. The outer WHERE can filter it just like any other column. The two query levels separate summarizing from filtering.",
+      "starter": "WITH counts AS (\n   SELECT customer_id, COUNT(*) AS completed_orders\n   FROM orders\n   WHERE status = 'completed'\n   GROUP BY customer_id\n )\n SELECT customer_id, completed_orders\n FROM /* named result */\n WHERE /* count condition */\n ORDER BY customer_id;",
+      "solution": "WITH counts AS (\n   SELECT customer_id, COUNT(*) AS completed_orders\n   FROM orders\n   WHERE status = 'completed'\n   GROUP BY customer_id\n )\n SELECT customer_id, completed_orders\n FROM counts\n WHERE completed_orders >= 2\n ORDER BY customer_id;",
+      "hints": [
+        "The CTE is named counts.",
+        "The count is already available as completed_orders.",
+        "Use FROM counts and WHERE completed_orders >= 2."
+      ],
+      "columns": [
+        "customer_id",
+        "completed_orders"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 05",
+        "href": "../01-tutorial-practice/#question-05"
+      },
+      "inspect": [
+        {
+          "label": "Inspect the grouped counts",
+          "sql": "SELECT customer_id, COUNT(*) AS completed_orders FROM orders WHERE status = 'completed' GROUP BY customer_id ORDER BY customer_id;"
+        }
+      ],
+      "lesson": "Once a CTE has calculated a column, the outer query can filter that column with WHERE. Inside the same grouping query, a condition on COUNT(*) would instead belong in HAVING. Run the intermediate counts first so the outer filter has a visible input."
+    },
+    {
+      "id": "cte-chain-revenue",
+      "unit": 3,
+      "kind": "modify",
+      "title": "Connect two small calculations",
+      "goal": "Complete line_values with each item line's discounted revenue. Then complete order_totals with the sum per order. Return order_id, revenue for orders that have lines, ordered by order_id. Include all statuses in this activity.",
+      "grain": "First one item line; then one order with at least one line.",
+      "explanation": "A later CTE can read an earlier CTE. Give each step a specific job: line_values calculates, order_totals groups. The final SELECT controls the displayed columns and order.",
+      "starter": "WITH line_values AS (\n   SELECT order_id, line_no,\n          /* discounted line expression */ AS line_revenue\n   FROM order_items\n ), order_totals AS (\n   SELECT order_id, /* sum the line values */ AS revenue\n   FROM line_values\n   GROUP BY order_id\n )\n SELECT order_id, revenue\n FROM order_totals\n ORDER BY order_id;",
+      "solution": "WITH line_values AS (\n   SELECT order_id, line_no,\n          quantity * unit_price * (1 - COALESCE(discount_pct, 0) / 100.0) AS line_revenue\n   FROM order_items\n ), order_totals AS (\n   SELECT order_id, SUM(line_revenue) AS revenue\n   FROM line_values\n   GROUP BY order_id\n )\n SELECT order_id, revenue\n FROM order_totals\n ORDER BY order_id;",
+      "hints": [
+        "The first CTE needs the same revenue formula as Unit 1.",
+        "The second CTE reads line_revenue from line_values.",
+        "Use quantity * unit_price * (1 - COALESCE(discount_pct, 0) / 100.0), then SUM(line_revenue)."
+      ],
+      "columns": [
+        "order_id",
+        "revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 02",
+        "href": "../01-tutorial-practice/#question-02"
+      },
+      "inspect": [
+        {
+          "label": "Inspect line_values alone",
+          "sql": "SELECT order_id, line_no, quantity * unit_price * (1 - COALESCE(discount_pct, 0) / 100.0) AS line_revenue FROM order_items ORDER BY order_id, line_no;"
+        }
+      ],
+      "lesson": "Connect CTEs with a comma: WITH first_step AS (...), second_step AS (...) SELECT .... A later CTE can read the earlier result by name. State the row grain at each step so a line-level calculation is not confused with an order-level total."
+    },
+    {
+      "id": "cte-average-grain",
+      "unit": 3,
+      "kind": "debug",
+      "title": "Average orders, not item lines",
+      "goal": "Repair the query to return customer_id and avg_order_revenue for customers with completed orders. First calculate every completed order's revenue, including zero for an order without lines; then average those order totals and round to 2 decimals. Order by customer_id.",
+      "grain": "Intermediate result: one completed order. Final result: one customer with a completed order.",
+      "explanation": "AVG over item lines answers a different question from AVG over order totals. A CTE lets you finish the order-level calculation before averaging at customer level.",
+      "starter": "SELECT o.customer_id,\n        ROUND(AVG(i.quantity * i.unit_price *\n          (1 - COALESCE(i.discount_pct, 0) / 100.0)), 2) AS avg_order_revenue\n FROM orders o\n LEFT JOIN order_items i ON i.order_id = o.order_id\n WHERE o.status = 'completed'\n GROUP BY o.customer_id\n ORDER BY o.customer_id;",
+      "solution": "WITH totals AS (\n SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\n )\n SELECT customer_id, ROUND(AVG(revenue), 2) AS avg_order_revenue\n FROM totals\n GROUP BY customer_id\n ORDER BY customer_id;",
+      "hints": [
+        "The starter averages line values; one order can contribute more than once.",
+        "Move the order-level SUM into a CTE grouped by order ID, customer ID and date.",
+        "Read that CTE and calculate ROUND(AVG(revenue), 2) grouped by customer_id."
+      ],
+      "columns": [
+        "customer_id",
+        "avg_order_revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 05",
+        "href": "../01-tutorial-practice/#question-05"
+      },
+      "inspect": [
+        {
+          "label": "Inspect the completed-order totals",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.order_id;"
+        }
+      ],
+      "lesson": "AVG(expression) averages non-NULL input values at the grain of the query it receives. Averaging item-line values and averaging order totals generally produce different answers. Use an intermediate result to finish the order totals before calculating a customer average."
+    },
+    {
+      "id": "cte-customer-summary",
+      "unit": 3,
+      "kind": "checkpoint",
+      "title": "Build the complete customer report",
+      "goal": "Using a CTE for completed-order revenue, return every customer_id, completed_orders, total_revenue and avg_order_revenue. A customer without completed orders gets count 0, total 0 and average NULL. Count completed orders with no lines or zero revenue. Round the average to 2 decimals; order by customer_id.",
+      "grain": "CTE: one completed order. Output: one customer, including customers with no completed orders.",
+      "explanation": "The outer LEFT JOIN preserves every customer. COUNT(order_id) counts actual completed orders; COALESCE(SUM(revenue), 0) handles an absent total, while AVG(revenue) remains NULL if there are no completed orders.",
+      "starter": "WITH totals AS (\n   -- Build one row per completed order, with order_id, customer_id and revenue.\n )\n -- Join all customers to totals and calculate the requested summary.\n SELECT\n FROM customers c\n LEFT JOIN totals t ON t.customer_id = c.customer_id\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "solution": "WITH totals AS (\n SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\n )\n SELECT c.customer_id, COUNT(t.order_id) AS completed_orders,\n        COALESCE(SUM(t.revenue), 0) AS total_revenue,\n        ROUND(AVG(t.revenue), 2) AS avg_order_revenue\n FROM customers c\n LEFT JOIN totals t ON t.customer_id = c.customer_id\n GROUP BY c.customer_id\n ORDER BY c.customer_id;",
+      "hints": [
+        "Finish and inspect the CTE before writing the outer summary.",
+        "Start the outer query with customers LEFT JOIN totals.",
+        "Count t.order_id, coalesce the sum to zero, and leave the average uncoalesced."
+      ],
+      "columns": [
+        "customer_id",
+        "completed_orders",
+        "total_revenue",
+        "avg_order_revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 02",
+        "href": "../01-tutorial-practice/#question-02"
+      },
+      "prediction": {
+        "prompt": "Why leave avg_order_revenue as NULL for a customer with no completed orders?",
+        "choices": [
+          "The average has no observations; zero would imply an observed zero average.",
+          "AVG cannot return zero.",
+          "NULL makes the query run faster."
+        ],
+        "answer": 0,
+        "explanation": "No completed orders means there are no order revenues to average. This differs from completed orders whose revenues are all zero."
+      },
+      "lesson": "Build and inspect the completed-order result first, then join it to all customers. An order with revenue zero still exists and should be counted. A customer with no completed orders has no observations for an average, which is different from an observed average of zero."
+    },
+    {
+      "id": "window-keep-rows",
+      "unit": 4,
+      "kind": "predict",
+      "title": "Add a total without losing orders",
+      "goal": "Return order_id, customer_id, revenue and all_revenue, where all_revenue is the sum over all completed orders. Order by order_id.",
+      "grain": "One completed order; the total is repeated beside each order.",
+      "explanation": "The prepared order_revenue view has one row per completed order, with zero revenue for a completed order without lines. Inspect its calculation below; it is provided here so you can focus on the window. SUM(revenue) OVER () adds the same all-orders total to each row. Unlike a grouped aggregate, it preserves each input order.",
+      "starter": "SELECT order_id, customer_id, revenue,\n        SUM(revenue) OVER () AS all_revenue\n FROM order_revenue\n ORDER BY order_id;",
+      "solution": "SELECT order_id, customer_id, revenue,\n        SUM(revenue) OVER () AS all_revenue\n FROM order_revenue\n ORDER BY order_id;",
+      "hints": [
+        "OVER () has one partition containing every input row.",
+        "The window adds a column without collapsing order rows.",
+        "Compare this result with the single row from SELECT SUM(revenue) FROM order_revenue."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "all_revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 08",
+        "href": "../01-tutorial-practice/#question-08"
+      },
+      "prediction": {
+        "prompt": "If order_revenue has seven rows, how many rows does this SELECT return?",
+        "choices": [
+          "One row.",
+          "One row per customer.",
+          "Seven rows."
+        ],
+        "answer": 2,
+        "explanation": "A window calculation preserves the seven input rows."
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        },
+        {
+          "label": "Compare a grouped total",
+          "sql": "SELECT SUM(revenue) AS all_revenue FROM order_revenue;"
+        }
+      ],
+      "lesson": "An aggregate followed by OVER is a window calculation. SUM(revenue) OVER () computes over all input rows while keeping each original row in the output. The prepared order_revenue view supplies completed-order totals so you can focus on the new syntax."
+    },
+    {
+      "id": "window-customer-partition",
+      "unit": 4,
+      "kind": "complete",
+      "title": "Choose which rows belong together",
+      "goal": "Return order_id, customer_id, revenue and customer_revenue. Calculate customer_revenue separately for each customer and retain every completed order. Order by customer_id, order_date, order_id.",
+      "grain": "One completed order, with that customer's total repeated beside it.",
+      "explanation": "The prepared order_revenue view has one row per completed order, with zero revenue for a completed order without lines. Inspect its calculation below; it is provided here so you can focus on the window. PARTITION BY customer_id restarts the calculation for each customer. It does not collapse the partition into one output row.",
+      "starter": "SELECT order_id, customer_id, revenue,\n        SUM(revenue) OVER (PARTITION BY /* customer column */) AS customer_revenue\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "solution": "SELECT order_id, customer_id, revenue,\n        SUM(revenue) OVER (PARTITION BY customer_id) AS customer_revenue\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "hints": [
+        "Orders from one customer must contribute to that customer's total.",
+        "Partition by the customer identifier, not the order identifier.",
+        "Use PARTITION BY customer_id."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "customer_revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 09",
+        "href": "../01-tutorial-practice/#question-09"
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "trace": {
+        "mode": "partition",
+        "sql": "SELECT order_id, customer_id, order_date, revenue,\n SUM(revenue) OVER (PARTITION BY customer_id) AS customer_revenue\n FROM order_revenue ORDER BY customer_id, order_date, order_id;",
+        "valueColumn": "revenue",
+        "partitionColumn": "customer_id",
+        "dateColumn": "order_date"
+      },
+      "lesson": "Inside OVER, PARTITION BY divides the input into groups for the calculation without combining their output rows. SUM(amount) OVER (PARTITION BY group_key) places that group's total beside each member. Choose the grouping key according to whose total the question asks for."
+    },
+    {
+      "id": "window-order-share",
+      "unit": 4,
+      "kind": "modify",
+      "title": "Compare an order with its customer total",
+      "goal": "Return order_id, customer_id, revenue and share_pct: the order's percentage of its customer's completed-order revenue, rounded to 2 decimals. Return NULL when the customer total is zero. Order by order_id.",
+      "grain": "One completed order with a percentage of its customer's total.",
+      "explanation": "The prepared order_revenue view has one row per completed order, with zero revenue for a completed order without lines. Inspect its calculation below; it is provided here so you can focus on the window. A window total can be used in a row-level expression. NULLIF protects a zero customer total, and 100.0 preserves a fractional percentage.",
+      "starter": "SELECT order_id, customer_id, revenue,\n        SUM(revenue) OVER (PARTITION BY customer_id) AS customer_revenue\n FROM order_revenue\n ORDER BY order_id;",
+      "solution": "SELECT order_id, customer_id, revenue,\n        ROUND(100.0 * revenue /\n          NULLIF(SUM(revenue) OVER (PARTITION BY customer_id), 0), 2) AS share_pct\n FROM order_revenue\n ORDER BY order_id;",
+      "hints": [
+        "Use the current row's revenue as numerator and the window total as denominator.",
+        "Protect the entire window total with NULLIF(..., 0).",
+        "Replace customer_revenue with ROUND(100.0 * revenue / NULLIF(SUM(revenue) OVER (PARTITION BY customer_id), 0), 2) AS share_pct."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "share_pct"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 09",
+        "href": "../01-tutorial-practice/#question-09"
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "lesson": "A window calculation is an expression that can be used in arithmetic alongside the current row's values. Compare an individual amount with a partition total to form a share. A customer with total zero needs an undefined percentage, not a division error."
+    },
+    {
+      "id": "window-ranking-ties",
+      "unit": 4,
+      "kind": "debug",
+      "title": "Preserve ties when ranking",
+      "goal": "For every completed order, return order_id, customer_id, revenue, row_num, revenue_rank and dense_rank. Rank within each customer by revenue descending. Break ROW_NUMBER ties with order_id ascending, but preserve equal-revenue ties for RANK and DENSE_RANK. Display rows ordered by customer_id, revenue DESC, order_id.",
+      "grain": "One completed order; three different ranking columns describe its position.",
+      "explanation": "The prepared order_revenue view has one row per completed order, with zero revenue for a completed order without lines. Inspect its calculation below; it is provided here so you can focus on the window. ROW_NUMBER assigns unique positions; RANK leaves gaps after ties; DENSE_RANK counts distinct revenue levels. Adding order_id to RANK or DENSE_RANK makes equal revenues unequal ordering keys.",
+      "starter": "SELECT order_id, customer_id, revenue,\n        ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY revenue DESC, order_id) AS row_num,\n        RANK() OVER (PARTITION BY customer_id ORDER BY revenue DESC, order_id) AS revenue_rank,\n        DENSE_RANK() OVER (PARTITION BY customer_id ORDER BY revenue DESC, order_id) AS dense_rank\n FROM order_revenue\n ORDER BY customer_id, revenue DESC, order_id;",
+      "solution": "SELECT order_id, customer_id, revenue,\n        ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY revenue DESC, order_id) AS row_num,\n        RANK() OVER (PARTITION BY customer_id ORDER BY revenue DESC) AS revenue_rank,\n        DENSE_RANK() OVER (PARTITION BY customer_id ORDER BY revenue DESC) AS dense_rank\n FROM order_revenue\n ORDER BY customer_id, revenue DESC, order_id;",
+      "hints": [
+        "Find two orders with equal revenue within a customer.",
+        "ROW_NUMBER should break their tie; the other two rankings should preserve it.",
+        "Remove order_id from the RANK and DENSE_RANK window ordering, but retain it for ROW_NUMBER and final display."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "row_num",
+        "revenue_rank",
+        "dense_rank"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 07",
+        "href": "../01-tutorial-practice/#question-07"
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "lesson": "ROW_NUMBER() gives unique positions; its ordering needs a tie-breaker when a unique sequence matters. RANK() gives equal ordering values the same rank and leaves a gap afterwards; DENSE_RANK() also preserves ties but has no gaps. For values 90, 90, 70, the ranks are 1, 1, 3 and dense ranks are 1, 1, 2."
+    },
+    {
+      "id": "window-city-top-two",
+      "unit": 4,
+      "kind": "checkpoint",
+      "title": "Rank customers, then filter",
+      "goal": "First total completed-order revenue per customer. Within each city, retain customers at the two highest distinct revenue levels, including ties. Return customer_id, city, total_revenue and revenue_level, ordered by city NULLS LAST, revenue_level, customer_id. Only customers with completed orders participate.",
+      "grain": "First one customer total; finally one qualifying customer in a city.",
+      "explanation": "The prepared order_revenue view has one row per completed order, with zero revenue for a completed order without lines. Inspect its calculation below; it is provided here so you can focus on the window. A window result cannot be used in WHERE at the same query level. Calculate DENSE_RANK in a CTE, then filter revenue_level <= 2 in the outer query.",
+      "starter": "WITH customer_totals AS (\n   SELECT customer_id, SUM(revenue) AS total_revenue\n   FROM order_revenue\n   GROUP BY customer_id\n ), ranked AS (\n   -- Join customer cities and rank totals within each city.\n )\n SELECT customer_id, city, total_revenue, revenue_level\n FROM ranked\n -- Keep the two highest distinct levels.\n ORDER BY city NULLS LAST, revenue_level, customer_id;",
+      "solution": "WITH customer_totals AS (\n   SELECT customer_id, SUM(revenue) AS total_revenue\n   FROM order_revenue\n   GROUP BY customer_id\n ), ranked AS (\n   SELECT c.customer_id, c.city, t.total_revenue,\n          DENSE_RANK() OVER (PARTITION BY c.city ORDER BY t.total_revenue DESC) AS revenue_level\n   FROM customer_totals t\n   JOIN customers c ON c.customer_id = t.customer_id\n )\n SELECT customer_id, city, total_revenue, revenue_level\n FROM ranked\n WHERE revenue_level <= 2\n ORDER BY city NULLS LAST, revenue_level, customer_id;",
+      "hints": [
+        "Create one customer total before computing the city ranking.",
+        "Use DENSE_RANK with city as partition and total_revenue DESC as ordering.",
+        "Keep WHERE revenue_level <= 2 outside the ranked CTE."
+      ],
+      "columns": [
+        "customer_id",
+        "city",
+        "total_revenue",
+        "revenue_level"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 07",
+        "href": "../01-tutorial-practice/#question-07"
+      },
+      "prediction": {
+        "prompt": "Which ranking selects the top two distinct revenue levels, including all ties?",
+        "choices": [
+          "ROW_NUMBER <= 2.",
+          "DENSE_RANK <= 2.",
+          "RANK <= 2 always gives the same result."
+        ],
+        "answer": 1,
+        "explanation": "DENSE_RANK counts distinct levels without gaps. ROW_NUMBER limits rows; RANK can skip level 2 after a tie."
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "lesson": "First choose the input grain: ranking customers requires one revenue total per customer. DENSE_RANK counts distinct ordered values within each partition. Because WHERE at a query level runs before that level's window result is available, place the ranking in a CTE and filter it in the outer query."
+    },
+    {
+      "id": "sequence-previous-order",
+      "unit": 5,
+      "kind": "predict",
+      "title": "Find the previous completed order",
+      "goal": "Return order_id, customer_id, revenue and previous_revenue for every completed order. Use each customer's order sequence by order_date, then order_id. Display rows in that same customer/date/ID order.",
+      "grain": "One completed order; the first in each customer's sequence has no predecessor.",
+      "explanation": "The prepared order_revenue view has one row per completed order, with zero revenue for a completed order without lines. Inspect its calculation below; it is provided here so you can focus on the window. LAG reads a previous row in the specified partition and ordering. It does not mean the previous calendar month. The outer ORDER BY arranges the display; the ORDER BY inside OVER defines the sequence.",
+      "starter": "SELECT order_id, customer_id, revenue,\n        LAG(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS previous_revenue\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "solution": "SELECT order_id, customer_id, revenue,\n        LAG(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS previous_revenue\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "hints": [
+        "Find the earliest completed order for each customer.",
+        "Its LAG value is NULL because no preceding row exists in that partition.",
+        "The next order reads the preceding row even if the calendar has a gap."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "previous_revenue"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 08",
+        "href": "../01-tutorial-practice/#question-08"
+      },
+      "prediction": {
+        "prompt": "A customer has January and March orders, but no February order. What does March's LAG read?",
+        "choices": [
+          "An automatically generated February row.",
+          "The January order, because it is the previous existing row.",
+          "Always NULL, because February is absent."
+        ],
+        "answer": 1,
+        "explanation": "LAG steps between existing rows. A calendar scaffold is needed when the task requires every month."
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "trace": {
+        "mode": "previous",
+        "sql": "SELECT order_id, customer_id, order_date, revenue,\n LAG(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS previous_revenue\n FROM order_revenue ORDER BY customer_id, order_date, order_id;",
+        "valueColumn": "revenue",
+        "partitionColumn": "customer_id",
+        "dateColumn": "order_date"
+      },
+      "lesson": "LAG(value) OVER (PARTITION BY group_key ORDER BY sequence_key) reads the previous existing row in that group. The first row has no predecessor and returns NULL by default. The window ordering defines the sequence; an outer ORDER BY controls how the finished result is displayed."
+    },
+    {
+      "id": "sequence-percent-change",
+      "unit": 5,
+      "kind": "complete",
+      "title": "Measure change safely",
+      "goal": "Complete the outer expression to return order_id, customer_id, revenue, previous_revenue and change_pct for every completed order. change_pct is 100.0 * (revenue - previous_revenue) / previous_revenue, rounded to 2 decimals; return NULL when the predecessor is absent or zero. Order by customer_id, order_date, order_id.",
+      "grain": "One completed order with its predecessor and percentage change.",
+      "explanation": "Calculate LAG once in a CTE, then use its result as a regular column. NULLIF handles a zero predecessor; an absent predecessor is already NULL and stays NULL through arithmetic.",
+      "starter": "WITH history AS (\n   SELECT *, LAG(revenue) OVER (\n     PARTITION BY customer_id ORDER BY order_date, order_id\n   ) AS previous_revenue\n   FROM order_revenue\n )\n SELECT order_id, customer_id, revenue, previous_revenue,\n        /* guarded percentage, rounded to 2 decimals */ AS change_pct\n FROM history\n ORDER BY customer_id, order_date, order_id;",
+      "solution": "WITH history AS (\n   SELECT *, LAG(revenue) OVER (\n     PARTITION BY customer_id ORDER BY order_date, order_id\n   ) AS previous_revenue\n   FROM order_revenue\n )\n SELECT order_id, customer_id, revenue, previous_revenue,\n        ROUND(100.0 * (revenue - previous_revenue) / NULLIF(previous_revenue, 0), 2) AS change_pct\n FROM history\n ORDER BY customer_id, order_date, order_id;",
+      "hints": [
+        "Subtract previous_revenue from revenue in the numerator.",
+        "Protect previous_revenue with NULLIF(previous_revenue, 0).",
+        "Use ROUND(100.0 * (revenue - previous_revenue) / NULLIF(previous_revenue, 0), 2)."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "previous_revenue",
+        "change_pct"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 08",
+        "href": "../01-tutorial-practice/#question-08"
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "lesson": "Percentage change is 100.0 times the difference divided by the earlier value. Compute LAG in a CTE so the following query can reuse its previous_revenue column. A missing or zero earlier value makes that percentage undefined."
+    },
+    {
+      "id": "sequence-running-total",
+      "unit": 5,
+      "kind": "modify",
+      "title": "Accumulate one order at a time",
+      "goal": "Change the customer total into a running total. Return order_id, customer_id, revenue and running_total for every completed order, accumulating from the first order through the current order. Use order_date, order_id within each customer; display in customer/date/ID order.",
+      "grain": "One completed order with the sum from its customer's first order through itself.",
+      "explanation": "The prepared order_revenue view has one row per completed order, with zero revenue for a completed order without lines. Inspect its calculation below; it is provided here so you can focus on the window. An explicit ROWS frame selects physical positions in the ordered input. The order_id tie-breaker defines which of two same-date orders is first.",
+      "starter": "SELECT order_id, customer_id, revenue,\n        SUM(revenue) OVER (PARTITION BY customer_id) AS running_total\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "solution": "SELECT order_id, customer_id, revenue,\n        SUM(revenue) OVER (\n          PARTITION BY customer_id ORDER BY order_date, order_id\n          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ) AS running_total\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "hints": [
+        "The starter sees the entire customer partition for every row.",
+        "Add ordering inside OVER and a frame ending at CURRENT ROW.",
+        "Use ORDER BY order_date, order_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "running_total"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 13",
+        "href": "../01-tutorial-practice/#question-13"
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "trace": {
+        "mode": "running",
+        "sql": "SELECT order_id, customer_id, order_date, revenue,\n SUM(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id\n ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total\n FROM order_revenue ORDER BY customer_id, order_date, order_id;",
+        "valueColumn": "revenue",
+        "partitionColumn": "customer_id",
+        "dateColumn": "order_date"
+      },
+      "lesson": "An ordered aggregate window can use an explicit frame to select which rows contribute. ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW includes the partition's first row through the current position. When dates repeat, add a stable order ID to define the row sequence."
+    },
+    {
+      "id": "sequence-moving-average",
+      "unit": 5,
+      "kind": "debug",
+      "title": "Keep only the last three orders",
+      "goal": "Repair the cumulative average so it averages up to the three most recent completed orders, including the current order. Return order_id, customer_id, revenue and moving_avg rounded to 2 decimals. Use order_date, order_id within each customer and display in customer/date/ID order.",
+      "grain": "One completed order. The first two frames contain one and two orders respectively.",
+      "explanation": "A three-order moving average needs ROWS BETWEEN 2 PRECEDING AND CURRENT ROW. It is not a three-day window. AVG uses only the rows that exist at the beginning of each partition; it does not pad the frame with zeros.",
+      "starter": "SELECT order_id, customer_id, revenue,\n        ROUND(AVG(revenue) OVER (\n          PARTITION BY customer_id ORDER BY order_date, order_id\n          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n        ), 2) AS moving_avg\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "solution": "SELECT order_id, customer_id, revenue,\n        ROUND(AVG(revenue) OVER (\n          PARTITION BY customer_id ORDER BY order_date, order_id\n          ROWS BETWEEN 2 PRECEDING AND CURRENT ROW\n        ), 2) AS moving_avg\n FROM order_revenue\n ORDER BY customer_id, order_date, order_id;",
+      "hints": [
+        "The current row counts as one of the three orders.",
+        "Keep two previous rows, not the entire history.",
+        "Replace UNBOUNDED PRECEDING with 2 PRECEDING."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "revenue",
+        "moving_avg"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 08",
+        "href": "../01-tutorial-practice/#question-08"
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "trace": {
+        "mode": "moving3",
+        "sql": "SELECT order_id, customer_id, order_date, revenue,\n ROUND(AVG(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id\n ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS moving_avg\n FROM order_revenue ORDER BY customer_id, order_date, order_id;",
+        "valueColumn": "revenue",
+        "partitionColumn": "customer_id",
+        "dateColumn": "order_date"
+      },
+      "lesson": "ROWS BETWEEN n PRECEDING AND CURRENT ROW uses up to n earlier rows plus the current row. At the start of a partition there may be fewer rows available. A row frame counts order positions, not elapsed calendar days."
+    },
+    {
+      "id": "sequence-rows-range",
+      "unit": 5,
+      "kind": "checkpoint",
+      "title": "Compare positions with date peers",
+      "goal": "For customer 1, return order_id, order_date, revenue, rows_total and range_total. rows_total uses ORDER BY order_date, order_id with ROWS from the beginning through the current row. range_total uses ORDER BY order_date with RANGE from the beginning through the current row. Display by order_date, order_id.",
+      "grain": "One completed order belonging to customer 1; same-date rows are peers only in the date-only window.",
+      "explanation": "With this RANGE frame, every row whose order_date equals the current date contributes, including same-date peers displayed later. ROWS follows the deterministic date/ID sequence. Adding order_id to RANGE would remove those date-only peer groups.",
+      "starter": "-- Use the prepared order_revenue result; filter to customer_id = 1.\n -- Add the two explicitly framed sums and preserve the requested columns.\n SELECT\n FROM order_revenue\n WHERE customer_id = 1\n ORDER BY order_date, order_id;",
+      "solution": "SELECT order_id, order_date, revenue,\n        SUM(revenue) OVER (ORDER BY order_date, order_id\n          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS rows_total,\n        SUM(revenue) OVER (ORDER BY order_date\n          RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS range_total\n FROM order_revenue\n WHERE customer_id = 1\n ORDER BY order_date, order_id;",
+      "hints": [
+        "Write two SUM(revenue) OVER expressions with different orderings.",
+        "The ROWS expression needs date and ID; RANGE needs only date.",
+        "Use UNBOUNDED PRECEDING AND CURRENT ROW for both, choosing ROWS or RANGE explicitly."
+      ],
+      "columns": [
+        "order_id",
+        "order_date",
+        "revenue",
+        "rows_total",
+        "range_total"
+      ],
+      "ordered": true,
+      "dataset": "small",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 14",
+        "href": "../01-tutorial-practice/#question-14"
+      },
+      "prediction": {
+        "prompt": "For the first displayed order on a date shared by two orders, which rows does date-only RANGE include?",
+        "choices": [
+          "Only the first displayed order.",
+          "Both same-date orders, plus earlier dates.",
+          "Only the same-date orders, excluding earlier dates."
+        ],
+        "answer": 1,
+        "explanation": "UNBOUNDED PRECEDING includes earlier dates; CURRENT ROW under RANGE includes all peers on the current date."
+      },
+      "inspect": [
+        {
+          "label": "How the prepared order_revenue result is calculated",
+          "sql": "SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\nORDER BY o.customer_id, o.order_date, o.order_id;"
+        }
+      ],
+      "trace": {
+        "mode": "peers",
+        "sql": "SELECT order_id, customer_id, order_date, revenue,\n SUM(revenue) OVER (PARTITION BY customer_id ORDER BY order_date\n RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS range_total\n FROM order_revenue WHERE customer_id = 1 ORDER BY customer_id, order_date, order_id;",
+        "valueColumn": "revenue",
+        "partitionColumn": "customer_id",
+        "dateColumn": "order_date"
+      },
+      "lesson": "ROWS uses positions in the specified sequence. RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW uses the ordering values and includes all peers equal to the current ordering value. Under date-only ordering, same-date orders are peers; adding an ID changes that peer definition."
+    },
+    {
+      "id": "challenge-customer-report",
+      "unit": 6,
+      "kind": "challenge",
+      "title": "Combine: a customer revenue report",
+      "goal": "Use the full lab tables to return every customer_id, full_name, completed_orders, total_revenue, avg_order_revenue and last_completed_date. Include zero-revenue and empty completed orders. Customers without completed orders get counts/totals 0 and average/date NULL. Round the average to 2 decimals; order by customer_id.",
+      "grain": "First one completed order; finally one customer.",
+      "explanation": "Build the order totals from orders and order_items, then join them to all customers. This is the same chain as the small-data checkpoint, now on the full lab sample and an additional edge-case fixture.",
+      "starter": "WITH totals AS (\n   -- Build completed-order totals from orders LEFT JOIN order_items.\n )\n SELECT c.customer_id, c.full_name,\n        -- completed_orders, total_revenue, avg_order_revenue, last_completed_date\n FROM customers c\n LEFT JOIN totals t ON t.customer_id = c.customer_id\n GROUP BY c.customer_id, c.full_name\n ORDER BY c.customer_id;",
+      "solution": "WITH totals AS (\n SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\n )\n SELECT c.customer_id, c.full_name, COUNT(t.order_id) AS completed_orders,\n        COALESCE(SUM(t.revenue), 0) AS total_revenue,\n        ROUND(AVG(t.revenue), 2) AS avg_order_revenue,\n        MAX(t.order_date) AS last_completed_date\n FROM customers c\n LEFT JOIN totals t ON t.customer_id = c.customer_id\n GROUP BY c.customer_id, c.full_name\n ORDER BY c.customer_id;",
+      "hints": [
+        "Begin with the completed-order revenue query from Unit 3.",
+        "COUNT(t.order_id), SUM(t.revenue), AVG(t.revenue) and MAX(t.order_date) now all work at order grain.",
+        "Use COALESCE only around the revenue sum; count already returns zero, and average/date should remain NULL."
+      ],
+      "columns": [
+        "customer_id",
+        "full_name",
+        "completed_orders",
+        "total_revenue",
+        "avg_order_revenue",
+        "last_completed_date"
+      ],
+      "ordered": true,
+      "dataset": "lab",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 02",
+        "href": "../01-tutorial-practice/#question-02"
+      },
+      "lesson": "Use the original lab schema and the same business rules as the small-data activities. A completed order contributes one observation to order count and average, even if its revenue is zero. The outer customer report must also keep customers with no completed orders."
+    },
+    {
+      "id": "challenge-city-rankings",
+      "unit": 6,
+      "kind": "challenge",
+      "title": "Combine: city revenue rankings",
+      "goal": "From the full lab tables, total completed-order revenue per customer and return customers at each city's two highest distinct revenue levels. Return customer_id, city, total_revenue, row_num, revenue_rank and dense_rank. Use customer_id to break ROW_NUMBER ties only. Display by city NULLS LAST, dense_rank, customer_id.",
+      "grain": "One qualifying customer per city, after building completed-order totals.",
+      "explanation": "The calculation has three stages: order totals, customer totals, then rankings within cities. Filter only after ranking. Customers without completed orders do not enter this ranking.",
+      "starter": "-- Plan three CTEs: order_totals, customer_totals, ranked.\n -- Filter ranked by dense_rank <= 2 in the final SELECT.\n SELECT",
+      "solution": "WITH order_totals AS (\n SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\n ), customer_totals AS (\n   SELECT c.customer_id, c.city, SUM(t.revenue) AS total_revenue\n   FROM order_totals t JOIN customers c ON c.customer_id = t.customer_id\n   GROUP BY c.customer_id, c.city\n ), ranked AS (\n   SELECT *,\n          ROW_NUMBER() OVER (PARTITION BY city ORDER BY total_revenue DESC, customer_id) AS row_num,\n          RANK() OVER (PARTITION BY city ORDER BY total_revenue DESC) AS revenue_rank,\n          DENSE_RANK() OVER (PARTITION BY city ORDER BY total_revenue DESC) AS dense_rank\n   FROM customer_totals\n )\n SELECT customer_id, city, total_revenue, row_num, revenue_rank, dense_rank\n FROM ranked\n WHERE dense_rank <= 2\n ORDER BY city NULLS LAST, dense_rank, customer_id;",
+      "hints": [
+        "Aggregate to one customer before ranking within city.",
+        "Use three window expressions; only ROW_NUMBER gets customer_id in its window ordering.",
+        "The final WHERE dense_rank <= 2 belongs outside ranked."
+      ],
+      "columns": [
+        "customer_id",
+        "city",
+        "total_revenue",
+        "row_num",
+        "revenue_rank",
+        "dense_rank"
+      ],
+      "ordered": true,
+      "dataset": "lab",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 07",
+        "href": "../01-tutorial-practice/#question-07"
+      },
+      "lesson": "Plan the calculation as order totals, customer totals, then city rankings. Decide separately which ranking needs a deterministic unique position and which rankings need to preserve equal revenues. Filter the requested revenue levels only after they have been calculated."
+    },
+    {
+      "id": "challenge-order-history",
+      "unit": 6,
+      "kind": "challenge",
+      "title": "Combine: an order-history report",
+      "goal": "From the full lab tables, return order_id, customer_id, order_date, revenue, previous_revenue, change_pct, running_total and moving_avg for every completed order. Partition by customer and order by order_date, order_id. change_pct is NULL for absent/zero previous revenue. moving_avg covers up to three most recent orders. Round change_pct and moving_avg to 2 decimals; display by customer_id, order_date, order_id.",
+      "grain": "One completed order with several calculations over that customer's history.",
+      "explanation": "Each output column has its own scope: LAG sees one predecessor, running SUM sees all earlier orders, and moving AVG sees at most three orders. The outer query computes the percentage from the already calculated predecessor.",
+      "starter": "-- Build order revenue first. Add history calculations in a second CTE.\n -- Compute change_pct in the final SELECT.\n SELECT",
+      "solution": "WITH totals AS (\n SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\n ), history AS (\n   SELECT *,\n          LAG(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id) AS previous_revenue,\n          SUM(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id\n            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS running_total,\n          ROUND(AVG(revenue) OVER (PARTITION BY customer_id ORDER BY order_date, order_id\n            ROWS BETWEEN 2 PRECEDING AND CURRENT ROW), 2) AS moving_avg\n   FROM totals\n )\n SELECT order_id, customer_id, order_date, revenue, previous_revenue,\n        ROUND(100.0 * (revenue - previous_revenue) / NULLIF(previous_revenue, 0), 2) AS change_pct,\n        running_total, moving_avg\n FROM history\n ORDER BY customer_id, order_date, order_id;",
+      "hints": [
+        "Inspect one row per completed order before adding windows.",
+        "Use the same customer/date/ID ordering for every history expression, with explicit ROWS frames for SUM and AVG.",
+        "Put LAG in history, then calculate ROUND(100.0 * (revenue - previous_revenue) / NULLIF(previous_revenue, 0), 2) outside."
+      ],
+      "columns": [
+        "order_id",
+        "customer_id",
+        "order_date",
+        "revenue",
+        "previous_revenue",
+        "change_pct",
+        "running_total",
+        "moving_avg"
+      ],
+      "ordered": true,
+      "dataset": "lab",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 08",
+        "href": "../01-tutorial-practice/#question-08"
+      },
+      "lesson": "Several window expressions can share the same partition and ordering while using different frames. LAG needs the previous row; a running sum needs the whole earlier sequence; a three-order average needs a short frame. Inspect those columns before adding the derived percentage."
+    },
+    {
+      "id": "challenge-missing-months",
+      "unit": 6,
+      "kind": "challenge",
+      "title": "Combine: compare actual calendar months",
+      "goal": "For every customer, return exactly January, February and March 2026. Return customer_id, month (the first day as a date), revenue, previous_revenue and change_pct. Missing-month revenue is 0. January's previous_revenue/change_pct are NULL; change_pct is also NULL after a zero-revenue month. Round change_pct to 2 decimals. Display by customer_id, month.",
+      "grain": "One customer/month, including months without purchases.",
+      "explanation": "Before LAG, CROSS JOIN customers with a three-row month list and LEFT JOIN monthly totals. CROSS JOIN makes every combination. This scaffold makes the previous row mean the previous calendar month. Filtering away empty months would change that meaning.",
+      "starter": "-- Start with these three calendar months, then build the customer/month grid.\n WITH months(month) AS (\n   VALUES (DATE '2026-01-01'), (DATE '2026-02-01'), (DATE '2026-03-01')\n )\n SELECT",
+      "solution": "WITH months(month) AS (\n   VALUES (DATE '2026-01-01'), (DATE '2026-02-01'), (DATE '2026-03-01')\n ), order_totals AS (\n SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\n ), monthly AS (\n   SELECT customer_id, DATE_TRUNC('month', order_date)::date AS month, SUM(revenue) AS revenue\n   FROM order_totals\n   GROUP BY customer_id, DATE_TRUNC('month', order_date)::date\n ), filled AS (\n   SELECT c.customer_id, m.month, COALESCE(t.revenue, 0) AS revenue\n   FROM customers c CROSS JOIN months m\n   LEFT JOIN monthly t ON t.customer_id = c.customer_id AND t.month = m.month\n ), history AS (\n   SELECT *, LAG(revenue) OVER (PARTITION BY customer_id ORDER BY month) AS previous_revenue\n   FROM filled\n )\n SELECT customer_id, month, revenue, previous_revenue,\n        ROUND(100.0 * (revenue - previous_revenue) / NULLIF(previous_revenue, 0), 2) AS change_pct\n FROM history\n ORDER BY customer_id, month;",
+      "hints": [
+        "DATE_TRUNC('month', order_date)::date groups dates into calendar months.",
+        "CROSS JOIN all customers with the three month dates, then LEFT JOIN monthly totals and coalesce absent revenue to 0.",
+        "Apply LAG only after filling missing months; calculate percentage change in one more outer SELECT."
+      ],
+      "columns": [
+        "customer_id",
+        "month",
+        "revenue",
+        "previous_revenue",
+        "change_pct"
+      ],
+      "ordered": true,
+      "dataset": "lab",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 10",
+        "href": "../01-tutorial-practice/#question-10"
+      },
+      "inspect": [
+        {
+          "label": "Inspect the calendar scaffold",
+          "sql": "WITH months(month) AS (VALUES (DATE '2026-01-01'), (DATE '2026-02-01'), (DATE '2026-03-01')) SELECT c.customer_id, m.month FROM customers c CROSS JOIN months m ORDER BY c.customer_id, m.month;"
+        }
+      ],
+      "lesson": "VALUES (DATE '2026-01-01'), ... can define a short calendar table inside a CTE. CROSS JOIN forms every customer/month combination, and DATE_TRUNC('month', order_date)::date turns an order date into its month's first day. Fill the absent monthly totals before applying LAG so the previous row represents the previous month."
+    },
+    {
+      "id": "challenge-threshold-crossing",
+      "unit": 6,
+      "kind": "checkpoint",
+      "title": "Independent challenge: first threshold crossing",
+      "goal": "Using the full lab tables, find the first completed order at which each customer's cumulative revenue reaches or exceeds 500. Use order_date, order_id to define the sequence. Return customer_id, order_id, order_date and running_total, ordered by customer_id. Exclude customers who never reach 500.",
+      "grain": "One first qualifying order per customer who reaches the threshold.",
+      "explanation": "Build order totals, calculate cumulative revenue over the complete history, then filter to qualifying rows. Choose the earliest qualifying row per customer. Filtering order revenues before the cumulative window would answer a different question.",
+      "starter": "-- Build your solution from the base customers, orders and order_items tables.\n -- Return customer_id, order_id, order_date, running_total.",
+      "solution": "WITH totals AS (\n SELECT o.order_id, o.customer_id, o.order_date,\n       COALESCE(SUM(i.quantity * i.unit_price * (1 - COALESCE(i.discount_pct, 0) / 100.0)), 0) AS revenue\nFROM orders o\nLEFT JOIN order_items i ON i.order_id = o.order_id\nWHERE o.status = 'completed'\nGROUP BY o.order_id, o.customer_id, o.order_date\n ), running AS (\n   SELECT *, SUM(revenue) OVER (\n     PARTITION BY customer_id ORDER BY order_date, order_id\n     ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n   ) AS running_total\n   FROM totals\n ), qualifying AS (\n   SELECT *, ROW_NUMBER() OVER (\n     PARTITION BY customer_id ORDER BY order_date, order_id\n   ) AS qualifying_position\n   FROM running\n   WHERE running_total >= 500\n )\n SELECT customer_id, order_id, order_date, running_total\n FROM qualifying\n WHERE qualifying_position = 1\n ORDER BY customer_id;",
+      "hints": [
+        "Compute running_total across every completed order before testing the threshold.",
+        "Filter running_total >= 500 in a later CTE. Number those qualifying orders chronologically per customer.",
+        "Keep the row whose qualifying ROW_NUMBER is 1 in the final SELECT."
+      ],
+      "columns": [
+        "customer_id",
+        "order_id",
+        "order_date",
+        "running_total"
+      ],
+      "ordered": true,
+      "dataset": "lab",
+      "transfer": {
+        "label": "Apply this in Lab 1 Question 13",
+        "href": "../01-tutorial-practice/#question-13"
+      },
+      "prediction": {
+        "prompt": "When should the condition running_total >= 500 be applied?",
+        "choices": [
+          "Before calculating revenue, to remove small orders.",
+          "After the running sum over the complete completed-order history.",
+          "Inside the JOIN to order_items."
+        ],
+        "answer": 1,
+        "explanation": "Earlier orders contribute to the cumulative total even when individually small. Filter only after that total exists."
+      },
+      "lesson": "The final challenge combines the dependency rules you have practiced: first calculate order totals, then cumulative totals, then select qualifying results. The first qualifying row is determined by the date/ID sequence. Keep the full earlier history available until the running total has been calculated."
+    }
+  ]
+}

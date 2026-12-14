@@ -50,6 +50,11 @@ def prepare_lab02_browser(directory: Path) -> None:
     """Build the browser workspace from the authoritative assignment and hints."""
     assets = directory / "assets" / "lab02-browser"
     assets.mkdir(parents=True, exist_ok=True)
+    # Lab 02 shares the practice presentation even when Lab 01 is hidden.
+    styles = ROOT / "docs/gitbook/stylesheets"
+    (directory / "stylesheets/lab02-browser.css").write_text(
+        (styles / "lab01-practice.css").read_text(encoding="utf-8") + "\n" +
+        (styles / "lab02-browser.css").read_text(encoding="utf-8"), encoding="utf-8")
     # Copy from the source tree before Lab 01 filtering removes its separate
     # browser assets from the site. Lab 02 must work even when Lab 01 is hidden.
     shutil.copytree(ROOT / "docs" / "gitbook" / "assets" / "lab01-practice" / "pglite",
@@ -141,13 +146,14 @@ def filter_docs(directory: Path, enabled: dict[str, bool]) -> None:
         (directory / "labs" / LABS[number][0]).unlink()
     if "01" in hidden:
         (directory / "labs" / "01-window-functions.md").unlink()
-        for page in ("01-sql-views.md", "01-useful-sql.md", "01-tutorial-practice.md", "01-interview.md", "01-test-yourself.md"):
+        for page in ("01-sql-views.md", "01-useful-sql.md", "01-step-by-step.md", "01-tutorial-practice.md", "01-interview.md", "01-test-yourself.md"):
             (directory / "labs" / page).unlink()
         (directory / "assets" / "h5p" / "lab01-window-partitions.h5p").unlink()
         (directory / "start-lab01.md").unlink()
         (directory / "images" / "setup" / "01-github-codespaces.png").unlink()
         shutil.rmtree(directory / "assets" / "lab01-practice")
         shutil.rmtree(directory / "assets" / "lab01-journey")
+        shutil.rmtree(directory / "assets" / "lab01-step-by-step")
         for asset in ("javascripts/lab01-join.js", "javascripts/lab01-quiz.js", "javascripts/lab01-null.js",
                       "javascripts/lab01-window-frame.js", "javascripts/lab01-window-rank-lag.js",
                       "javascripts/lab01-family-aggregate.js", "javascripts/lab01-family-ranking.js",
@@ -155,6 +161,8 @@ def filter_docs(directory: Path, enabled: dict[str, bool]) -> None:
                       "javascripts/lab01-practice.js", "javascripts/lab01-practice-worker.js",
                       "javascripts/lab01-performance.js", "javascripts/lab01-performance-worker.js", "javascripts/lab01-useful-sql.js", "javascripts/lab01-views-worker.js",
                       "javascripts/lab01-order-journey.js",
+                      "javascripts/lab01-step-by-step.js", "javascripts/lab01-step-worker.js",
+                      "javascripts/lab01-step-model.mjs", "stylesheets/lab01-step-by-step.css",
                       "stylesheets/lab01-join.css", "stylesheets/lab01-quiz.css", "stylesheets/lab01-null.css",
                       "stylesheets/lab01-window-frame.css", "stylesheets/lab01-window-rank-lag.css",
                       "stylesheets/lab01-practice.css", "stylesheets/lab01-order-journey.css"):
@@ -171,11 +179,13 @@ def filter_docs(directory: Path, enabled: dict[str, bool]) -> None:
             (directory / asset).unlink()
 
     if "03" in hidden:
-        for page in ("03-exercises.md", "03-interview.md"):
+        for page in ("03-etl-dwh-workshop.md", "03-exercises.md", "03-interview.md"):
             (directory / "labs" / page).unlink()
         shutil.rmtree(directory / "assets" / "lab03-browser", ignore_errors=True)
+        shutil.rmtree(directory / "assets" / "lab03-invoice")
         for asset in ("javascripts/lab03-browser.js", "javascripts/lab03-browser-worker.js",
-                      "stylesheets/lab03-browser.css"):
+                      "stylesheets/lab03-browser.css", "javascripts/lab03-invoice-notebook.js",
+                      "javascripts/lab03-invoice-worker.js", "stylesheets/lab03-invoice-notebook.css"):
             (directory / asset).unlink()
 
     for number in ("03", "04", "05", "06"):
@@ -209,11 +219,11 @@ def filter_docs(directory: Path, enabled: dict[str, bool]) -> None:
     hidden_patterns = [re.compile(re.escape(LABS[n][0])) for n in hidden]
     if "01" in hidden:
         hidden_patterns.append(re.compile(re.escape("01-window-functions.md")))
-        hidden_patterns.extend(re.compile(re.escape(page)) for page in ("01-sql-views.md", "01-useful-sql.md", "01-tutorial-practice.md", "01-interview.md", "01-test-yourself.md"))
+        hidden_patterns.extend(re.compile(re.escape(page)) for page in ("01-sql-views.md", "01-useful-sql.md", "01-step-by-step.md", "01-tutorial-practice.md", "01-interview.md", "01-test-yourself.md"))
     if "02" in hidden:
         hidden_patterns.extend(re.compile(re.escape(page)) for page in ("02-exercises.md", "02-interview.md"))
     if "03" in hidden:
-        hidden_patterns.extend(re.compile(re.escape(page)) for page in ("03-exercises.md", "03-interview.md"))
+        hidden_patterns.extend(re.compile(re.escape(page)) for page in ("03-etl-dwh-workshop.md", "03-exercises.md", "03-interview.md"))
     if "04" in hidden:
         hidden_patterns.extend(re.compile(re.escape(page)) for page in ("04-exercises.md", "04-interview.md"))
     for number in ("05", "06"):
@@ -303,13 +313,15 @@ def filtered_config(text: str, enabled: dict[str, bool]) -> str:
                 raise ValueError(f"Expected one navigation entry for Lab {number}; found {count}.")
     if not enabled["01"]:
         text = require_replace(text, "      - Window functions: labs/01-window-functions.md\n", "", "Lab 01 window lesson nav")
-        for label, page in (("SQL Views", "01-sql-views.md"), ("Useful SQL patterns", "01-useful-sql.md"), ("Tutorial & practice", "01-tutorial-practice.md"),
+        for label, page in (("SQL Views", "01-sql-views.md"), ("Useful SQL patterns", "01-useful-sql.md"), ("SQL step by step", "01-step-by-step.md"),
+                            ("Tutorial & practice", "01-tutorial-practice.md"),
                             ("Job interview questions", "01-interview.md"),
                             ("Test yourself", "01-test-yourself.md")):
             text = require_replace(text, f"      - {label}: labs/{page}\n", "", f"Lab 01 {label} nav")
         for asset in ("stylesheets/lab01-join.css", "stylesheets/lab01-quiz.css", "stylesheets/lab01-null.css",
                       "stylesheets/lab01-window-frame.css", "stylesheets/lab01-window-rank-lag.css", "stylesheets/lab01-practice.css",
-                      "stylesheets/lab01-order-journey.css",
+                      "stylesheets/lab01-order-journey.css", "stylesheets/lab01-step-by-step.css",
+                      "javascripts/lab01-step-by-step.js",
                       "javascripts/lab01-join.js", "javascripts/lab01-quiz.js", "javascripts/lab01-null.js",
                       "javascripts/lab01-window-frame.js", "javascripts/lab01-window-rank-lag.js",
                       "javascripts/lab01-family-aggregate.js", "javascripts/lab01-family-ranking.js",
@@ -329,6 +341,14 @@ def filtered_config(text: str, enabled: dict[str, bool]) -> str:
             ("stylesheets/lab01-window-frame.css", ("stylesheets/lab01-window-frame.css",)),
             ("stylesheets/lab01-order-journey.css", ("stylesheets/lab01-order-journey.css",)),
             ("javascripts/lab01-order-journey.js", ("javascripts/lab01-order-journey.js",)),
+            ("stylesheets/lab01-step-by-step.css", ("stylesheets/lab01-step-by-step.css",)),
+            ("javascripts/lab01-step-by-step.js", (
+                "javascripts/lab01-step-by-step.js", "javascripts/lab01-step-worker.js",
+                "javascripts/lab01-step-model.mjs", "assets/lab01-step-by-step/course.json",
+                "assets/lab01-step-by-step/small.sql", "assets/lab01-step-by-step/small-alt.sql",
+                "assets/lab01-step-by-step/lab-extra.sql", "assets/lab01-practice/schema.sql",
+                "assets/lab01-practice/seed.sql",
+            )),
         ):
             digest = hashlib.sha256()
             for filename in inputs:
@@ -346,7 +366,7 @@ def filtered_config(text: str, enabled: dict[str, bool]) -> str:
         # Include the worker, data and assignment in the app version so CDN
         # caches cannot mix a new interface with stale practice materials.
         for asset, inputs in (
-            ("stylesheets/lab02-browser.css", (ROOT / "docs/gitbook/stylesheets/lab02-browser.css",)),
+            ("stylesheets/lab02-browser.css", (ROOT / "docs/gitbook/stylesheets/lab02-browser.css", ROOT / "docs/gitbook/stylesheets/lab01-practice.css")),
             ("javascripts/lab02-browser.js", (
                 ROOT / "docs/gitbook/javascripts/lab02-browser.js",
                 ROOT / "docs/gitbook/javascripts/lab02-browser-worker.js",
@@ -366,13 +386,20 @@ def filtered_config(text: str, enabled: dict[str, bool]) -> str:
             for asset in (f"stylesheets/lab{number}-pack.css", f"javascripts/lab{number}-pack.js"):
                 text = require_replace(text, f"  - {asset}\n", "", f"Lab {number} asset {asset}")
     if not enabled["03"]:
-        for label, page in (("SQL exercises (Lab 03)", "03-exercises.md"), ("Interview questions (Lab 03)", "03-interview.md")):
+        for label, page in (("ETL & DWH workshop", "03-etl-dwh-workshop.md"), ("SQL exercises (Lab 03)", "03-exercises.md"), ("Interview questions (Lab 03)", "03-interview.md")):
             text = require_replace(text, f"      - {label}: labs/{page}\n", "", f"Lab 03 {label} nav")
-        for asset in ("stylesheets/lab03-browser.css", "javascripts/lab03-browser.js"):
+        for asset in ("stylesheets/lab03-browser.css", "javascripts/lab03-browser.js",
+                      "stylesheets/lab03-invoice-notebook.css", "javascripts/lab03-invoice-notebook.js"):
             text = require_replace(text, f"  - {asset}\n", "", f"Lab 03 asset {asset}")
     else:
         for asset, inputs in (
             ("stylesheets/lab03-browser.css", (ROOT / "docs/gitbook/stylesheets/lab03-browser.css",)),
+            ("stylesheets/lab03-invoice-notebook.css", (ROOT / "docs/gitbook/stylesheets/lab03-invoice-notebook.css",)),
+            ("javascripts/lab03-invoice-notebook.js", (
+                ROOT / "docs/gitbook/javascripts/lab03-invoice-notebook.js",
+                ROOT / "docs/gitbook/javascripts/lab03-invoice-worker.js",
+                ROOT / "docs/gitbook/assets/lab03-invoice/invoices.sql",
+            )),
             ("javascripts/lab03-browser.js", (
                 ROOT / "docs/gitbook/javascripts/lab03-browser.js",
                 ROOT / "docs/gitbook/javascripts/lab03-browser-worker.js",

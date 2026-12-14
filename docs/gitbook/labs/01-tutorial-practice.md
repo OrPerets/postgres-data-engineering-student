@@ -2,6 +2,8 @@
 
 [Jump to the questions and SQL editors ↓](#lab01-practice)
 
+Build the foundations first with [SQL step by step](01-step-by-step.md): 30 short activities with hints, answer checks, and gradually increasing difficulty.
+
 <a id="1-meet-the-data"></a><a id="business-rules-for-the-questions"></a>
 
 Review [the lab's tables and business rules](01-relational-sql.md#the-labs-data) before starting.

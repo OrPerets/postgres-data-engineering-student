@@ -44,3 +44,23 @@ test('browser sales data supports real partitions, writes and plans', async () =
     await db.close();
   }
 });
+
+test('worked answers run in assignment order and preserve calendar and partition invariants', async () => {
+  const { PGlite } = await import(pathToFileURL(path.join(root, 'docs/gitbook/assets/lab01-practice/pglite/index.js')).href);
+  const assets = path.join(root, 'docs/gitbook/assets/lab02-browser');
+  const answers = JSON.parse(await fs.readFile(path.join(assets, 'answers.json'), 'utf8'));
+  assert.equal(Object.keys(answers).length, 20);
+  const db = new PGlite();
+  try {
+    await db.exec(await fs.readFile(path.join(assets, 'seed.sql'), 'utf8'));
+    for (const [id, answer] of Object.entries(answers)) {
+      if (!answer.sql || id.startsWith('B')) continue; // Replication requires real servers.
+      const result = (await db.exec(answer.sql)).at(-1);
+      if (id === 'A4') assert.equal(result.rows[0].differences, 0);
+      if (id === 'A6') assert.deepEqual(result.rows.map(row => row.partition_name), ['sales_2027', 'sales_2027', 'sales_2027']);
+      if (id === 'C3' || id === 'C6') assert.equal(result.rows.length, 36);
+      if (id === 'C3') assert.equal(result.rows[0].previous_revenue, null);
+      if (id === 'C1') assert.equal(result.rows.length, 3291);
+    }
+  } finally { await db.close(); }
+});

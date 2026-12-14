@@ -118,11 +118,42 @@ class SiteVisibilityTests(unittest.TestCase):
             all_pages = "\n".join(p.read_text() for p in out.rglob("*.html")) + search
             self.assertEqual((out / "start-lab01" / "index.html").exists(), "01" in active)
             self.assertEqual((out / "labs" / "01-window-functions" / "index.html").exists(), "01" in active)
-            for chapter in ("01-tutorial-practice", "01-interview", "01-test-yourself"):
+            for chapter in ("01-step-by-step", "01-tutorial-practice", "01-interview", "01-test-yourself"):
                 self.assertEqual((out / "labs" / chapter / "index.html").exists(), "01" in active, chapter)
                 if "01" not in active:
                     self.assertNotIn(f"labs/{chapter}/", all_pages)
+            step_assets = (
+                "javascripts/lab01-step-by-step.js", "javascripts/lab01-step-worker.js",
+                "javascripts/lab01-step-model.mjs", "stylesheets/lab01-step-by-step.css",
+                "assets/lab01-step-by-step/course.json", "assets/lab01-step-by-step/small.sql",
+                "assets/lab01-step-by-step/small-alt.sql", "assets/lab01-step-by-step/lab-extra.sql",
+            )
+            for asset in step_assets:
+                self.assertEqual((out / asset).is_file(), "01" in active, asset)
+                if "01" not in active:
+                    self.assertNotIn(asset, all_pages)
+            if "01" not in active:
+                self.assertFalse((out / "assets/lab01-step-by-step").exists())
             if "01" in active:
+                steps = (out / "labs/01-step-by-step/index.html").read_text()
+                for marker in ("data-sql-steps", "data-steps-fallback", "<noscript>",
+                               "COALESCE", "WITH", "30 short activities"):
+                    self.assertIn(marker, steps)
+                self.assertIn("labs/01-step-by-step/", search)
+                self.assertIn("01-step-by-step/", (out / "labs/01-relational-sql/index.html").read_text())
+                self.assertIn("01-step-by-step/", (out / "labs/01-tutorial-practice/index.html").read_text())
+                docs = ROOT / "docs/gitbook"
+                step_inputs = (
+                    "javascripts/lab01-step-by-step.js", "javascripts/lab01-step-worker.js",
+                    "javascripts/lab01-step-model.mjs", "assets/lab01-step-by-step/course.json",
+                    "assets/lab01-step-by-step/small.sql", "assets/lab01-step-by-step/small-alt.sql",
+                    "assets/lab01-step-by-step/lab-extra.sql", "assets/lab01-practice/schema.sql",
+                    "assets/lab01-practice/seed.sql",
+                )
+                step_digest = hashlib.sha256(b"".join((docs / asset).read_bytes() for asset in step_inputs)).hexdigest()[:12]
+                self.assertIn(f"javascripts/lab01-step-by-step.js?v={step_digest}", steps)
+                style_digest = hashlib.sha256((docs / "stylesheets/lab01-step-by-step.css").read_bytes()).hexdigest()[:12]
+                self.assertIn(f"stylesheets/lab01-step-by-step.css?v={style_digest}", steps)
                 lesson = (out / "labs" / "01-window-functions" / "index.html").read_text()
                 quiz = (out / "labs" / "01-test-yourself" / "index.html").read_text()
                 tutorial = (out / "labs" / "01-tutorial-practice" / "index.html").read_text()
@@ -267,7 +298,7 @@ class SiteVisibilityTests(unittest.TestCase):
             if "02" not in active:
                 self.assertNotIn("activities/lab02-learning-pack/", all_pages)
                 self.assertFalse((out / "javascripts" / "lab02-quiz.js").exists())
-            for chapter in ("03-exercises", "03-interview"):
+            for chapter in ("03-exercises", "03-interview", "03-etl-dwh-workshop"):
                 self.assertEqual((out / "labs" / chapter / "index.html").exists(), "03" in active, chapter)
                 if "03" not in active:
                     self.assertNotIn(f"labs/{chapter}/", all_pages)
@@ -275,11 +306,17 @@ class SiteVisibilityTests(unittest.TestCase):
             for asset in ("questions.json", "01_stage.sql", "02_dwh.sql", "pglite/index.js", "pglite/pglite.wasm"):
                 self.assertEqual((browser03 / asset).is_file(), "03" in active, asset)
             for asset in ("javascripts/lab03-browser.js", "javascripts/lab03-browser-worker.js",
-                          "stylesheets/lab03-browser.css"):
+                          "stylesheets/lab03-browser.css", "javascripts/lab03-invoice-notebook.js",
+                          "javascripts/lab03-invoice-worker.js", "stylesheets/lab03-invoice-notebook.css",
+                          "assets/lab03-invoice/invoices.sql"):
                 self.assertEqual((out / asset).is_file(), "03" in active, asset)
                 if "03" not in active:
                     self.assertNotIn(asset, all_pages)
             if "03" in active:
+                workshop = (out / "labs/03-etl-dwh-workshop/index.html").read_text()
+                for marker in ('id="use-case"', 'id="datalake"', 'id="dwh"',
+                               'id="invoice-datalake-notebook"', 'id="invoice-dwh-notebook"'):
+                    self.assertIn(marker, workshop)
                 # Source SQL and assignment are authoritative; avoid a second
                 # hand-maintained copy of task wording, hints or setup.
                 lab03 = ROOT / "labs/03-dwh-etl"

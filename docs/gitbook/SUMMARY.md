@@ -12,11 +12,13 @@
 * [Window functions](labs/01-window-functions.md)
 * [SQL Views](labs/01-sql-views.md)
 * [Useful SQL patterns](labs/01-useful-sql.md)
+* [SQL step by step](labs/01-step-by-step.md)
 * [Tutorial & practice](labs/01-tutorial-practice.md)
 * [Job interview questions](labs/01-interview.md)
 * [Test yourself](labs/01-test-yourself.md)
 * [Lab 02 — Partitioning & Replication](labs/02-partitions-replicas.md)
 * [Lab 03 — Data Warehouse & ETL](labs/03-dwh-etl.md)
+* [ETL & DWH workshop](labs/03-etl-dwh-workshop.md)
 
 ## Part II — Distributed Data Processing
 
